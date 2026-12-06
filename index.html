@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!-- La "tête" : des infos pour le navigateur, invisibles à l'écran -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profasar</title>
+
+  <!-- Pour l'installation sur le téléphone -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#FCCE01">
+  <link rel="icon" href="images/icone-192.png">
+  <link rel="apple-touch-icon" href="images/icone-apple.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Profasar">
+
+  <!-- Les polices d'écriture (Google Fonts) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&family=Fjalla+One&display=swap" rel="stylesheet">
+
+  <!-- Notre fichier de style (couleurs, tailles, positions) -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ÉCRAN D'ACCUEIL (jaune, comme ta 1re maquette) -->
+  <section id="ecran-accueil" class="ecran ecran-jaune actif">
+    <h1 class="nom-jeu">Profasar</h1>
+    <img src="images/logo.png" alt="Logo Profasar" class="logo-grand">
+    <ol class="regles">
+      <li>Crée</li>
+      <li>Tire au sort</li>
+      <li>Accomplis</li>
+    </ol>
+    <button class="bouton" data-aller-vers="ecran-creer">Commencer</button>
+  </section>
+
+  <!-- ÉCRAN 1 : CRÉER -->
+  <section id="ecran-creer" class="ecran">
+    <h2 class="titre-ecran">1. Crée
+      <button type="button" id="bouton-conseils" class="bouton-info" aria-label="Conseils pour bien créer tes challenges">i</button>
+    </h2>
+
+    <!-- Le choix du paquet : app.js y fabrique un bouton par paquet -->
+    <div id="selecteur-creer" class="choix-paquet" data-avec-ajout="oui"></div>
+    <div class="gestion-paquet">
+      <button type="button" id="bouton-renommer-paquet" class="bouton-discret">✏️ Renommer</button>
+      <button type="button" id="bouton-supprimer-paquet" class="bouton-discret">🗑️ Supprimer ce paquet</button>
+    </div>
+
+    <!-- Le formulaire pour écrire (ou modifier) une carte -->
+    <form id="formulaire-carte" class="formulaire">
+      <textarea id="texte-carte" maxlength="150" rows="3"
+                placeholder="Écris ton objectif pour 6 jours…" required></textarea>
+      <button type="submit" id="bouton-valider" class="bouton">Ajouter au paquet</button>
+      <button type="button" id="bouton-annuler" class="bouton-discret" hidden>Annuler</button>
+    </form>
+
+    <h3 class="sous-titre">« <span class="nom-paquet-actif"></span> » (<span id="nombre-cartes">0</span> cartes)</h3>
+    <p id="paquet-vide" class="aide">Ce paquet est vide : écris une carte ou choisis des objectifs proposés ci-dessous.</p>
+    <div id="mon-paquet" class="grille-cartes"></div>
+
+    <h3 class="sous-titre">Objectifs proposés</h3>
+    <p class="aide">Touche une carte pour l'ajouter au paquet « <span class="nom-paquet-actif"></span> ».</p>
+    <button type="button" id="bouton-tout-ajouter" class="bouton-discret">Tout ajouter</button>
+    <div id="liste-predefinis" class="grille-cartes"></div>
+  </section>
+
+  <!-- ÉCRAN 2 : TIRER AU SORT -->
+  <section id="ecran-tirer" class="ecran">
+    <h2 class="titre-ecran">2. Tire au sort</h2>
+
+    <p class="aide">Dans quel paquet veux-tu tirer ?</p>
+    <div id="selecteur-tirer" class="choix-paquet"></div>
+
+    <div id="zone-tirage">
+      <label class="reglage">
+        <input type="checkbox" id="reglage-remettre">
+        Remettre automatiquement la carte tirée dans ce paquet
+      </label>
+      <p class="aide">Décoché : la carte tirée est mise de côté et ne sortira plus.</p>
+
+      <p id="message-tirage" class="message-tirage"></p>
+      <!-- L'éventail de cartes face cachée : app.js fabrique une carte par carte disponible -->
+      <div id="eventail" class="eventail"></div>
+      <button type="button" id="bouton-annuler-depuis-tirage" class="bouton-discret" hidden>Annuler ce challenge</button>
+    </div>
+  </section>
+
+  <!-- ÉCRAN 3 : ACCOMPLIS (les challenges en cours) -->
+  <section id="ecran-accomplis" class="ecran">
+    <h2 class="titre-ecran">3. Accomplis</h2>
+    <p id="aucun-challenge" class="aide">Aucun challenge en cours. Va tirer une carte !</p>
+    <div id="liste-challenges"></div>
+  </section>
+
+  <!-- ÉCRAN HISTORIQUE -->
+  <section id="ecran-historique" class="ecran">
+    <h2 class="titre-ecran">Historique</h2>
+    <p id="bilan-historique" class="bilan"></p>
+    <p id="historique-vide" class="aide">Aucun challenge terminé pour l'instant. Ils arriveront ici à la fin de leurs 6 jours.</p>
+    <div id="filtre-historique" class="filtres">
+      <button type="button" class="puce actif" data-filtre="tous">Tous</button>
+      <button type="button" class="puce" data-filtre="reussis">✓ Réussis</button>
+      <button type="button" class="puce" data-filtre="rates">✗ Ratés</button>
+    </div>
+    <p id="historique-aide" class="aide">Touche une carte pour relire ou compléter tes notes.</p>
+    <div id="liste-historique" class="grille-cartes"></div>
+  </section>
+
+  <!-- BARRE DE NAVIGATION en bas de l'écran -->
+  <nav class="navigation">
+    <button data-aller-vers="ecran-creer">Créer</button>
+    <button data-aller-vers="ecran-tirer">Tirer</button>
+    <button data-aller-vers="ecran-accomplis">Accomplis</button>
+    <button data-aller-vers="ecran-historique">Historique</button>
+  </nav>
+
+  <!-- FENÊTRE DU TIRAGE : la carte choisie vient devant l'écran et se retourne -->
+  <div id="fenetre-tirage" class="fenetre" hidden>
+    <div id="carte-volante" class="carte-volante">
+      <div class="carte-3d">
+        <div class="face face-dos dos-carte"><span>Profasar</span><img src="images/logo.png" alt=""></div>
+        <div class="face face-devant carte"><span id="texte-carte-tiree"></span></div>
+      </div>
+    </div>
+    <div id="suite-tirage" class="suite-tirage">
+      <label class="champ-date">
+        Je commence le
+        <input type="date" id="date-debut">
+      </label>
+      <p id="dates-challenge"></p>
+      <button type="button" id="bouton-lancer" class="bouton bouton-jaune">Lancer le challenge</button>
+      <br>
+      <button type="button" id="bouton-annuler-tirage" class="bouton-discret bouton-clair">Remettre la carte</button>
+    </div>
+  </div>
+
+  <!-- FENÊTRE DE CONFIRMATION ("Veux-tu vraiment… ?") -->
+  <div id="fenetre-confirmation" class="fenetre fenetre-centree" hidden>
+    <div class="boite">
+      <p id="question-confirmation" class="question"></p>
+      <p id="detail-confirmation" class="aide"></p>
+      <div class="boutons-confirmation">
+        <button type="button" id="confirmation-non" class="bouton-discret">Non</button>
+        <button type="button" id="confirmation-oui" class="bouton">Oui</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FENÊTRE DES CONSEILS (le bouton "i" de l'écran Crée) -->
+  <div id="fenetre-conseils" class="fenetre fenetre-defilante" hidden>
+    <div class="boite boite-large">
+      <h3 class="question">Bien construire ton challenge</h3>
+      <p class="aide">Un challenge est réussi seulement si tu tiens les 6 jours. Il doit donc être très clair !</p>
+      <ol class="conseils">
+        <li><strong>Précis</strong> : on sait exactement quoi faire.<br>
+          <em>« Faire du sport »</em> → <em>« 20 minutes de marche chaque jour »</em></li>
+        <li><strong>Vérifiable chaque soir</strong> : à la fin de la journée, tu peux répondre oui ou non sans hésiter.</li>
+        <li><strong>Chiffré</strong> quand c'est possible : une durée, un nombre, une heure.<br>
+          <em>« Plus de téléphone après 22h00 »</em></li>
+        <li><strong>Tenable 6 jours</strong> : ambitieux, mais réaliste un jour de fatigue.</li>
+        <li><strong>Précise les exceptions</strong> s'il y en a.<br>
+          <em>« Un seul café par jour. Et lâche-toi le dimanche ! »</em></li>
+        <li><strong>Motivant</strong> : un défi, une touche d'humour…<br>
+          <em>« Chiche tu ne te craques pas les doigts ? »</em></li>
+      </ol>
+      <button type="button" id="fermer-conseils" class="bouton">J'ai compris</button>
+    </div>
+  </div>
+
+  <!-- FENÊTRE DÉTAIL D'UN CHALLENGE : notes jour par jour + bilan -->
+  <div id="fenetre-detail" class="fenetre fenetre-defilante" hidden>
+    <div class="boite boite-large">
+      <p id="detail-infos" class="challenge-infos"></p>
+      <div id="detail-carte"></div>
+      <p id="detail-statut" class="statut"></p>
+
+      <!-- Pour un challenge raté : le retenter -->
+      <div id="zone-retenter" class="zone-retenter" hidden>
+        <button type="button" id="bouton-retenter" class="bouton">🔁 Retenter ce challenge</button>
+        <div id="choix-retenter" hidden>
+          <label class="champ-date">
+            Je recommence le
+            <input type="date" id="date-retenter">
+          </label>
+          <p id="dates-retenter" class="aide"></p>
+          <button type="button" id="confirmer-retenter" class="bouton">C'est reparti !</button>
+        </div>
+        <p id="message-retenter" class="aide"></p>
+      </div>
+
+      <h3 class="sous-titre-petit">Mon ressenti jour par jour</h3>
+      <div id="detail-jours"></div>
+
+      <h3 class="sous-titre-petit">Mon bilan</h3>
+      <textarea id="detail-bilan" class="zone-note" rows="3"
+                placeholder="Qu'as-tu appris ? Qu'est-ce qui t'a aidé ou freiné ?"></textarea>
+
+      <!-- Les essais précédents (si le challenge a été retenté) -->
+      <div id="zone-tentatives" hidden>
+        <h3 class="sous-titre-petit">Mes tentatives précédentes</h3>
+        <div id="liste-tentatives"></div>
+      </div>
+
+      <button type="button" id="fermer-detail" class="bouton">Fermer</button>
+    </div>
+  </div>
+
+  <!-- Notre fichier JavaScript (le "cerveau" de l'appli) -->
+  <script src="objectifs.js"></script>  <!-- d'abord les données... -->
+  <script src="app.js"></script>        <!-- ...puis le code qui les utilise -->
+</body>
+</html>

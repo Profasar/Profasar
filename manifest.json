@@ -1,0 +1,16 @@
+{
+  "name": "Profasar",
+  "short_name": "Profasar",
+  "description": "Crée, tire au sort, accomplis : un objectif sur 6 jours.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FCCE01",
+  "theme_color": "#FCCE01",
+  "icons": [
+    { "src": "images/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "images/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "images/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
