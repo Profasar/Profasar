@@ -131,6 +131,9 @@ function afficherEcran(idEcran) {
   });
   document.getElementById(idEcran).classList.add('actif');
 
+  // Sur l'accueil, pas de barre du bas : le joueur passe par "Commencer"
+  document.body.classList.toggle('sans-navigation', idEcran === 'ecran-accueil');
+
   document.querySelectorAll('.navigation button').forEach(function (bouton) {
     bouton.classList.toggle('actif', bouton.dataset.allerVers === idEcran);
   });

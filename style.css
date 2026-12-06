@@ -75,6 +75,7 @@ body {
   cursor: pointer;
 }
 .navigation button.actif { color: var(--jaune); }
+body.sans-navigation .navigation { display: none; } /* cachée sur l'écran d'accueil */
 
 /* ===== 7. LES CARTES (noires, texte jaune, comme ta maquette) ===== */
 .sous-titre { font-size: 1.3rem; margin: 32px 0 16px; }
