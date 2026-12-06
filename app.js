@@ -170,7 +170,7 @@ function fabriquerBouton(texte, classe, quandOnClique) {
 
 
 // =====================================================================
-// 6. LE CHOIX DU PAQUET (les boutons ronds en haut de "Crée" et "Tire")
+// 6. LE CHOIX DU PAQUET (les boutons ronds en haut de "Tire au sort")
 // =====================================================================
 
 function afficherSelecteurs() {
@@ -179,17 +179,12 @@ function afficherSelecteurs() {
     paquets.forEach(function (p) {
       const puce = fabriquerBouton(p.nom, 'puce', function () {
         paquetActifId = p.id;
-        arreterModification();
         toutSauvegarder();
         toutAfficher();
       });
       if (p.id === paquetActif().id) puce.classList.add('actif');
       zone.appendChild(puce);
     });
-    // Le bouton "+ Nouveau paquet" n'apparaît que sur l'écran "Crée"
-    if (zone.dataset.avecAjout) {
-      zone.appendChild(fabriquerBouton('+ Nouveau paquet', 'puce ajout', creerPaquet));
-    }
   });
 
   document.querySelectorAll('.nom-paquet-actif').forEach(function (endroit) {
@@ -197,18 +192,131 @@ function afficherSelecteurs() {
   });
 }
 
+
+// =====================================================================
+// 7. ÉCRAN "CRÉE"
+// =====================================================================
+// Deux vues sur le même écran :
+//   - la liste des paquets (des piles de cartes + une pile "+" pour en créer un)
+//   - un paquet ouvert : barre de recherche d'idées + les cartes du paquet
+
+const vueListe        = document.getElementById('vue-liste-paquets');
+const vuePaquet       = document.getElementById('vue-paquet');
+const zoneListe       = document.getElementById('liste-paquets');
+const zonePaquet      = document.getElementById('mon-paquet');
+const zoneResultats   = document.getElementById('resultats-recherche');
+const champRecherche  = document.getElementById('recherche-idees');
+const formulaireCarte = document.getElementById('formulaire-carte');
+const champTexte      = document.getElementById('texte-carte');
+const boutonValider   = document.getElementById('bouton-valider');
+const boutonAjouterSelection = document.getElementById('bouton-ajouter-selection');
+const menuPaquet      = document.getElementById('menu-paquet');
+
+let paquetOuvert = false;    // false = on voit la liste des paquets
+let idEnModification = null; // la carte en cours de modification (null = aucune)
+let idPaquetDuMenu = null;   // le paquet dont le menu "⋯" est ouvert
+const selection = new Set(); // les idées touchées, en attente du bouton "Ajouter"
+
+function afficherCartes() {
+  vueListe.hidden = paquetOuvert;
+  vuePaquet.hidden = !paquetOuvert;
+  if (paquetOuvert) afficherPaquetOuvert();
+  else afficherListePaquets();
+}
+
+// ----- 7a. La liste des paquets -----
+
+// Une pile : 2 cartes décalées derrière + le dos de carte Profasar devant
+function fabriquerPile(classe) {
+  const pile = document.createElement('div');
+  pile.className = 'pile ' + (classe || '');
+  pile.innerHTML = '<div class="pile-dessous"></div><div class="pile-milieu"></div><div class="pile-dessus"></div>';
+  return pile;
+}
+
+function afficherListePaquets() {
+  zoneListe.innerHTML = '';
+
+  paquets.forEach(function (p) {
+    const pile = fabriquerPile('cliquable');
+    pile.querySelector('.pile-dessus').innerHTML =
+      '<img src="images/logo.png" alt=""><strong class="pile-nom"></strong>' +
+      '<span class="pile-nombre"></span>';
+    pile.querySelector('.pile-nom').textContent = p.nom;
+    pile.querySelector('.pile-nombre').textContent =
+      p.cartes.length + (p.cartes.length > 1 ? ' cartes' : ' carte');
+    pile.addEventListener('click', function () { ouvrirPaquet(p.id); });
+
+    const boutonMenu = fabriquerBouton('⋯', 'bouton-menu-paquet', function (evenement) {
+      evenement.stopPropagation(); // ne pas ouvrir le paquet en même temps
+      ouvrirMenuPaquet(p.id, boutonMenu);
+    });
+    boutonMenu.setAttribute('aria-label', 'Options du paquet ' + p.nom);
+    pile.querySelector('.pile-dessus').appendChild(boutonMenu);
+    zoneListe.appendChild(pile);
+  });
+
+  // La pile "+" pour créer un nouveau paquet
+  const pileAjout = fabriquerPile('cliquable pile-ajout');
+  pileAjout.querySelector('.pile-dessus').innerHTML =
+    '<span class="plus">+</span><strong class="pile-nom">Nouveau paquet</strong>';
+  pileAjout.addEventListener('click', creerPaquet);
+  zoneListe.appendChild(pileAjout);
+}
+
+function ouvrirPaquet(id) {
+  paquetActifId = id;
+  paquetOuvert = true;
+  arreterModification();
+  viderRecherche();
+  toutSauvegarder();
+  toutAfficher();
+  window.scrollTo(0, 0);
+}
+
+document.getElementById('bouton-retour-paquets').addEventListener('click', function () {
+  paquetOuvert = false;
+  arreterModification();
+  viderRecherche();
+  afficherCartes();
+  window.scrollTo(0, 0);
+});
+
 function creerPaquet() {
   const nom = prompt('Nom du nouveau paquet ? (ex : Sport, Cuisine, Bien-être…)');
   if (!nom || !nom.trim()) return;
   const nouveau = { id: nouvelId(), nom: nom.trim(), remettre: true, cartes: [] };
   paquets.push(nouveau);
-  paquetActifId = nouveau.id;
-  toutSauvegarder();
-  toutAfficher();
+  ouvrirPaquet(nouveau.id); // on entre directement dans le nouveau paquet
 }
 
-document.getElementById('bouton-renommer-paquet').addEventListener('click', function () {
-  const p = paquetActif();
+// ----- 7b. Le menu "⋯" : Renommer / Supprimer -----
+
+function ouvrirMenuPaquet(id, bouton) {
+  if (idPaquetDuMenu === id && !menuPaquet.hidden) { fermerMenuPaquet(); return; }
+  idPaquetDuMenu = id;
+  const position = bouton.getBoundingClientRect();
+  menuPaquet.hidden = false;
+  menuPaquet.style.top = (position.bottom + window.scrollY + 4) + 'px';
+  // aligné sur le bord droit du bouton, sans sortir de l'écran
+  const gauche = position.right + window.scrollX - menuPaquet.offsetWidth;
+  menuPaquet.style.left = Math.max(8, gauche) + 'px';
+}
+
+function fermerMenuPaquet() {
+  menuPaquet.hidden = true;
+  idPaquetDuMenu = null;
+}
+
+// Toucher n'importe où ailleurs ferme le menu
+document.addEventListener('click', function (evenement) {
+  if (!menuPaquet.hidden && !menuPaquet.contains(evenement.target)) fermerMenuPaquet();
+});
+
+document.getElementById('menu-renommer').addEventListener('click', function () {
+  const p = paquets.find(function (x) { return x.id === idPaquetDuMenu; });
+  fermerMenuPaquet();
+  if (!p) return;
   const nom = prompt('Nouveau nom du paquet :', p.nom);
   if (!nom || !nom.trim()) return;
   p.nom = nom.trim();
@@ -216,36 +324,27 @@ document.getElementById('bouton-renommer-paquet').addEventListener('click', func
   toutAfficher();
 });
 
-document.getElementById('bouton-supprimer-paquet').addEventListener('click', function () {
+document.getElementById('menu-supprimer').addEventListener('click', function () {
+  const p = paquets.find(function (x) { return x.id === idPaquetDuMenu; });
+  fermerMenuPaquet();
+  if (!p) return;
   if (paquets.length === 1) {
     alert('Il te faut au moins un paquet. Tu peux le renommer ou vider ses cartes.');
     return;
   }
-  const p = paquetActif();
   if (!confirm('Supprimer le paquet « ' + p.nom + ' » et ses ' + p.cartes.length + ' cartes ?')) return;
   paquets = paquets.filter(function (autre) { return autre.id !== p.id; });
-  paquetActifId = paquets[0].id;
+  if (paquetActifId === p.id) paquetActifId = paquets[0].id;
   toutSauvegarder();
   toutAfficher();
 });
 
+// ----- 7c. Le paquet ouvert -----
 
-// =====================================================================
-// 7. ÉCRAN "CRÉE" : LES CARTES DU PAQUET
-// =====================================================================
-
-const zonePaquet     = document.getElementById('mon-paquet');
-const zonePredefinis = document.getElementById('liste-predefinis');
-const champTexte     = document.getElementById('texte-carte');
-const boutonValider  = document.getElementById('bouton-valider');
-const boutonAnnuler  = document.getElementById('bouton-annuler');
-
-let idEnModification = null; // la carte en cours de modification (null = aucune)
-
-function afficherCartes() {
+function afficherPaquetOuvert() {
   const p = paquetActif();
+  document.getElementById('titre-paquet-ouvert').textContent = p.nom;
 
-  // Les cartes du paquet
   zonePaquet.innerHTML = '';
   p.cartes.forEach(function (c) {
     const carte = fabriquerCarte(c.texte);
@@ -279,56 +378,19 @@ function afficherCartes() {
     zonePaquet.appendChild(carte);
   });
 
-  document.getElementById('nombre-cartes').textContent = p.cartes.length;
-  document.getElementById('paquet-vide').hidden = p.cartes.length > 0;
+  // Paquet vide : le grand "Crée ton premier challenge" au centre.
+  // Sinon : une carte "+" à la fin pour en écrire un autre.
+  const vide = p.cartes.length === 0;
+  document.getElementById('bouton-premier-challenge').hidden = !vide || !formulaireCarte.hidden;
+  if (!vide) {
+    const carteAjout = fabriquerCarte('+');
+    carteAjout.classList.add('cliquable', 'carte-ajout');
+    carteAjout.addEventListener('click', ouvrirFormulaire);
+    zonePaquet.appendChild(carteAjout);
+  }
 
-  // Les objectifs proposés : ceux déjà dans CE paquet n'y sont plus
-  // (ils ont "déménagé" dans le paquet). Toucher une carte la sélectionne
-  // (elle se grise) ; la toucher à nouveau la désélectionne.
-  zonePredefinis.innerHTML = '';
-  let nombreProposes = 0;
-  OBJECTIFS_PREDEFINIS.forEach(function (objectif) {
-    if (estDansLePaquet(objectif)) {
-      selection.delete(objectif);
-      return;
-    }
-    nombreProposes++;
-    const carte = fabriquerCarte(objectif);
-    carte.classList.add('cliquable');
-    if (selection.has(objectif)) carte.classList.add('selectionnee');
-    carte.addEventListener('click', function () {
-      if (selection.has(objectif)) selection.delete(objectif);
-      else selection.add(objectif);
-      carte.classList.toggle('selectionnee');
-      afficherBoutonAjouterSelection();
-    });
-    zonePredefinis.appendChild(carte);
-  });
-  document.getElementById('predefinis-epuises').hidden = nombreProposes > 0;
-  document.getElementById('bouton-tout-ajouter').hidden = nombreProposes === 0;
-  afficherBoutonAjouterSelection();
+  afficherResultats();
 }
-
-// Les objectifs proposés que le joueur a touchés, en attente du bouton "Ajouter"
-const selection = new Set();
-const boutonAjouterSelection = document.getElementById('bouton-ajouter-selection');
-
-function afficherBoutonAjouterSelection() {
-  const n = selection.size;
-  boutonAjouterSelection.hidden = n === 0;
-  boutonAjouterSelection.textContent = 'Ajouter ' + n + (n > 1 ? ' cartes' : ' carte') + ' au paquet';
-}
-
-boutonAjouterSelection.addEventListener('click', function () {
-  OBJECTIFS_PREDEFINIS.forEach(function (objectif) { // garde l'ordre de la liste
-    if (selection.has(objectif) && !estDansLePaquet(objectif)) {
-      paquetActif().cartes.push({ id: nouvelId(), texte: objectif, deCote: false });
-    }
-  });
-  selection.clear();
-  toutSauvegarder();
-  toutAfficher();
-});
 
 function estDansLePaquet(texte) {
   return paquetActif().cartes.some(function (c) { return c.texte === texte; });
@@ -350,25 +412,33 @@ function supprimerCarte(id) {
   toutAfficher();
 }
 
+// ----- 7d. Écrire ou modifier un challenge -----
+
+function ouvrirFormulaire() {
+  formulaireCarte.hidden = false;
+  afficherCartes();
+  formulaireCarte.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  champTexte.focus();
+}
+
+document.getElementById('bouton-premier-challenge').addEventListener('click', ouvrirFormulaire);
+
 function commencerModification(id) {
   const carte = paquetActif().cartes.find(function (c) { return c.id === id; });
   idEnModification = id;
   champTexte.value = carte.texte;
   boutonValider.textContent = 'Enregistrer la modification';
-  boutonAnnuler.hidden = false;
-  champTexte.focus();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  afficherCartes();
+  ouvrirFormulaire();
 }
 
 function arreterModification() {
   idEnModification = null;
   champTexte.value = '';
   boutonValider.textContent = 'Ajouter au paquet';
-  boutonAnnuler.hidden = true;
+  formulaireCarte.hidden = true;
 }
 
-document.getElementById('formulaire-carte').addEventListener('submit', function (evenement) {
+formulaireCarte.addEventListener('submit', function (evenement) {
   evenement.preventDefault(); // empêche la page de se recharger
   const texte = champTexte.value.trim();
   if (!texte) return;
@@ -380,25 +450,98 @@ document.getElementById('formulaire-carte').addEventListener('submit', function 
     toutSauvegarder();
     toutAfficher();
   } else {
-    champTexte.value = '';
+    arreterModification();
     ajouterCarte(texte);
   }
 });
 
-boutonAnnuler.addEventListener('click', function () {
+document.getElementById('bouton-annuler').addEventListener('click', function () {
   arreterModification();
   afficherCartes();
 });
 
-document.getElementById('bouton-tout-ajouter').addEventListener('click', function () {
-  OBJECTIFS_PREDEFINIS.forEach(function (objectif) {
-    if (!estDansLePaquet(objectif)) {
+// ----- 7e. La recherche d'idées de challenges -----
+
+// "Épicé" → "epice", "d’urgence" → "d'urgence" : pour trouver sans se soucier
+// des accents ni des majuscules
+function simplifier(texte) {
+  return texte.toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[’‘]/g, "'");
+}
+
+function afficherResultats() {
+  const recherche = simplifier(champRecherche.value.trim());
+  zoneResultats.innerHTML = '';
+  const messageAucun = document.getElementById('recherche-aucune');
+
+  if (!recherche) {
+    // Mot clé effacé : les idées disparaissent
+    selection.clear();
+    messageAucun.hidden = true;
+    afficherBoutonAjouterSelection();
+    return;
+  }
+
+  const mots = recherche.split(/\s+/);
+  const idees = OBJECTIFS_PREDEFINIS.filter(function (objectif) {
+    if (estDansLePaquet(objectif)) { selection.delete(objectif); return false; }
+    const texte = simplifier(objectif);
+    return mots.every(function (mot) { return texte.includes(mot); });
+  });
+
+  idees.forEach(function (objectif) {
+    const carte = fabriquerCarte(objectif);
+    carte.classList.add('cliquable');
+    if (selection.has(objectif)) carte.classList.add('selectionnee');
+    carte.addEventListener('click', function () {
+      // 1er toucher : grisée (sélectionnée). 2e toucher : on annule.
+      if (selection.has(objectif)) selection.delete(objectif);
+      else selection.add(objectif);
+      carte.classList.toggle('selectionnee');
+      afficherBoutonAjouterSelection();
+    });
+    zoneResultats.appendChild(carte);
+  });
+
+  messageAucun.hidden = idees.length > 0;
+  messageAucun.textContent = 'Aucune idée pour « ' + champRecherche.value.trim() + ' ». Essaie un autre mot !';
+  afficherBoutonAjouterSelection();
+}
+
+function viderRecherche() {
+  champRecherche.value = '';
+  selection.clear();
+}
+
+champRecherche.addEventListener('input', afficherResultats);
+
+function afficherBoutonAjouterSelection() {
+  const n = selection.size;
+  boutonAjouterSelection.hidden = n === 0;
+  boutonAjouterSelection.textContent = 'Ajouter ' + n + (n > 1 ? ' cartes' : ' carte') + ' au paquet';
+}
+
+boutonAjouterSelection.addEventListener('click', function () {
+  OBJECTIFS_PREDEFINIS.forEach(function (objectif) { // garde l'ordre de la liste
+    if (selection.has(objectif) && !estDansLePaquet(objectif)) {
       paquetActif().cartes.push({ id: nouvelId(), texte: objectif, deCote: false });
     }
   });
   selection.clear();
   toutSauvegarder();
-  toutAfficher();
+  toutAfficher(); // les cartes ajoutées quittent les résultats et rejoignent le paquet
+});
+
+// Revenir sur "Crée" (barre du bas, bouton Commencer…) montre la liste des paquets
+document.querySelectorAll('[data-aller-vers="ecran-creer"]').forEach(function (bouton) {
+  bouton.addEventListener('click', function () {
+    paquetOuvert = false;
+    arreterModification();
+    viderRecherche();
+    fermerMenuPaquet();
+    afficherCartes();
+  });
 });
 
 

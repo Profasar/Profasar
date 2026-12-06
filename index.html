@@ -41,31 +41,45 @@
       <button type="button" id="bouton-conseils" class="bouton-info" aria-label="Conseils pour bien créer tes challenges">i</button>
     </h2>
 
-    <!-- Le choix du paquet : app.js y fabrique un bouton par paquet -->
-    <div id="selecteur-creer" class="choix-paquet" data-avec-ajout="oui"></div>
-    <div class="gestion-paquet">
-      <button type="button" id="bouton-renommer-paquet" class="bouton-discret">✏️ Renommer</button>
-      <button type="button" id="bouton-supprimer-paquet" class="bouton-discret">🗑️ Supprimer ce paquet</button>
+    <!-- VUE A : la liste des paquets (des piles de cartes) + la pile "+" -->
+    <div id="vue-liste-paquets">
+      <p class="aide">Touche un paquet pour l'ouvrir, ou la pile « + » pour en créer un.</p>
+      <div id="liste-paquets" class="grille-paquets"></div>
     </div>
 
-    <!-- Le formulaire pour écrire (ou modifier) une carte -->
-    <form id="formulaire-carte" class="formulaire">
-      <textarea id="texte-carte" maxlength="150" rows="3"
-                placeholder="Écris ton objectif pour 6 jours…" required></textarea>
-      <button type="submit" id="bouton-valider" class="bouton">Ajouter au paquet</button>
-      <button type="button" id="bouton-annuler" class="bouton-discret" hidden>Annuler</button>
-    </form>
+    <!-- VUE B : un paquet ouvert -->
+    <div id="vue-paquet" hidden>
+      <button type="button" id="bouton-retour-paquets" class="bouton-retour">← Mes paquets</button>
+      <h3 id="titre-paquet-ouvert" class="titre-paquet"></h3>
 
-    <h3 class="sous-titre">« <span class="nom-paquet-actif"></span> » (<span id="nombre-cartes">0</span> cartes)</h3>
-    <p id="paquet-vide" class="aide">Ce paquet est vide : écris une carte ou choisis des objectifs proposés ci-dessous.</p>
-    <div id="mon-paquet" class="grille-cartes"></div>
+      <!-- La recherche d'idées : les cartes n'apparaissent que si un mot clé est tapé -->
+      <input type="search" id="recherche-idees" class="barre-recherche"
+             placeholder="Tape un mot clé pour des idées de challenge" autocomplete="off">
+      <p id="recherche-aucune" class="aide" hidden></p>
+      <div id="resultats-recherche" class="grille-cartes"></div>
+      <button type="button" id="bouton-ajouter-selection" class="bouton bouton-flottant" hidden>Ajouter</button>
 
-    <h3 class="sous-titre">Objectifs proposés</h3>
-    <p class="aide">Touche les cartes qui te plaisent (touche à nouveau pour annuler), puis appuie sur « Ajouter » pour les mettre dans le paquet « <span class="nom-paquet-actif"></span> ».</p>
-    <button type="button" id="bouton-tout-ajouter" class="bouton-discret">Tout ajouter</button>
-    <p id="predefinis-epuises" class="aide" hidden>Tous les objectifs proposés sont déjà dans ce paquet.</p>
-    <div id="liste-predefinis" class="grille-cartes"></div>
-    <button type="button" id="bouton-ajouter-selection" class="bouton bouton-flottant" hidden>Ajouter</button>
+      <!-- Paquet vide : grand message au centre -->
+      <button type="button" id="bouton-premier-challenge" class="premier-challenge">
+        <span class="plus">+</span>Crée ton premier challenge
+      </button>
+
+      <!-- Le formulaire pour écrire (ou modifier) un challenge : caché tant qu'on n'en a pas besoin -->
+      <form id="formulaire-carte" class="formulaire" hidden>
+        <textarea id="texte-carte" maxlength="150" rows="3"
+                  placeholder="Écris ton objectif pour 6 jours…" required></textarea>
+        <button type="submit" id="bouton-valider" class="bouton">Ajouter au paquet</button>
+        <button type="button" id="bouton-annuler" class="bouton-discret">Annuler</button>
+      </form>
+
+      <div id="mon-paquet" class="grille-cartes"></div>
+    </div>
+
+    <!-- Le petit menu du bouton "⋯" d'un paquet -->
+    <div id="menu-paquet" class="menu-paquet" hidden>
+      <button type="button" id="menu-renommer">✏️ Renommer</button>
+      <button type="button" id="menu-supprimer">🗑️ Supprimer</button>
+    </div>
   </section>
 
   <!-- ÉCRAN 2 : TIRER AU SORT -->

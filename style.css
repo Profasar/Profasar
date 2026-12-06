@@ -9,6 +9,7 @@
 
 /* ===== 2. LA BASE ===== */
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* un élément caché reste caché, quel que soit son style */
 
 body {
   margin: 0;
@@ -147,7 +148,6 @@ body {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
   z-index: 5;
 }
-.bouton-flottant[hidden] { display: none; }
 
 .carte.en-modification { outline: 4px solid var(--jaune); outline-offset: 3px; }
 
@@ -368,3 +368,85 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
 .tentative { border-left: 3px solid var(--noir); padding-left: 10px; margin-bottom: 14px; }
 .tentative-titre { font-size: 0.85rem; margin: 0 0 4px; }
 .tentative-note { font-size: 0.85rem; font-weight: 500; margin: 2px 0; }
+
+
+/* ===== ÉCRAN "CRÉE" : LES PAQUETS EN PILES ===== */
+/* Un paquet = une pile : 2 cartes décalées derrière + un dos de carte jaune devant.
+   C'est ce qui le distingue d'une simple carte (noire, à plat). */
+.grille-paquets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 28px 20px;
+  padding: 8px 10px 0 0;    /* de la place pour les cartes décalées */
+}
+.pile { position: relative; aspect-ratio: 3 / 4; cursor: pointer; }
+.pile > div { position: absolute; inset: 0; border: 3px solid var(--noir); }
+.pile-dessous { background: var(--noir); transform: translate(10px, -10px) rotate(4deg); }
+.pile-milieu  { background: var(--jaune); transform: translate(5px, -5px) rotate(2deg); }
+.pile-dessus {
+  background: var(--jaune);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 10px; text-align: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+}
+.pile-dessus img { width: 55%; }
+.pile-nom { font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 1.1rem; line-height: 1.2; word-break: break-word; }
+.pile-nombre { font-size: 0.8rem; font-weight: 500; }
+.pile:active .pile-dessus { transform: translateY(2px); }
+
+/* La pile "+" : en pointillés, pour dire "il n'y a encore rien ici" */
+.pile-ajout > div { border-style: dashed; background: var(--creme); box-shadow: none; }
+.pile-ajout .pile-dessous, .pile-ajout .pile-milieu { opacity: 0.6; }
+.plus { font-size: 3.2rem; line-height: 1; font-weight: 700; }
+
+/* Le bouton "⋯" en haut à droite d'un paquet, et son menu */
+.bouton-menu-paquet {
+  position: absolute; top: 2px; right: 2px;
+  background: none; border: none;
+  font-size: 1.6rem; line-height: 1; font-weight: 700;
+  padding: 4px 8px; cursor: pointer;
+}
+.menu-paquet {
+  position: absolute; z-index: 20;
+  background: #fff; border: 3px solid var(--noir);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  display: flex; flex-direction: column; min-width: 160px;
+}
+.menu-paquet button {
+  font: inherit; text-align: left;
+  background: none; border: none; padding: 12px 16px; cursor: pointer;
+}
+.menu-paquet button + button { border-top: 1px solid rgba(0, 0, 0, 0.15); }
+.menu-paquet #menu-supprimer { color: #b00020; }
+
+/* Le paquet ouvert */
+.bouton-retour {
+  font: inherit; font-weight: 600;
+  background: none; border: none; padding: 4px 0; cursor: pointer;
+  display: block; margin-bottom: 4px;
+}
+.titre-paquet { font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 1.8rem; margin: 0 0 14px; }
+
+.barre-recherche {
+  width: 100%;
+  font: inherit; font-weight: 500; font-size: 0.9rem;
+  padding: 14px 12px;
+  border: 3px solid var(--noir);
+  background: #fff;
+  margin-bottom: 16px;
+}
+#resultats-recherche:not(:empty) { margin-bottom: 8px; }
+
+/* "Crée ton premier challenge" au centre de la page vide */
+.premier-challenge {
+  font: inherit; font-weight: 600; font-size: 1.2rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 45vh;
+  background: none; border: 3px dashed var(--noir); cursor: pointer;
+  margin-top: 8px;
+}
+
+/* La carte "+" à la fin d'un paquet qui a déjà des cartes */
+.carte.carte-ajout { background: none; color: var(--noir); border: 3px dashed var(--noir); font-size: 3rem; }
+
+#formulaire-carte { margin: 8px auto 20px; }
