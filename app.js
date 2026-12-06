@@ -1159,10 +1159,15 @@ function toutAfficher() {
 
 toutAfficher();
 
-// S'il y a des challenges en cours, on ouvre directement "Accomplis",
-// sinon on montre l'accueil.
-afficherEcran(challenges.some(estEnCours) ? 'ecran-accomplis' : 'ecran-accueil');
-
+// La toute première fois, on montre l'accueil (avec "Commencer").
+// Les fois d'après, on arrive directement sur "Crée".
+const dejaVenu = charger('profasar-deja-venu', false);
+if (dejaVenu) {
+  afficherEcran('ecran-creer');
+} else {
+  afficherEcran('ecran-accueil');
+  sauvegarder('profasar-deja-venu', true); // le téléphone s'en souviendra
+}
 
 // =====================================================================
 // 15. INSTALLATION SUR LE TÉLÉPHONE
