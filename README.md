@@ -9,3 +9,5 @@ Crée, tire au sort, accomplis : un jeu d'objectifs à tenir pendant 6 jours.
 - `service-worker.js` + `manifest.json` : l'installation sur le téléphone et le mode hors connexion
 
 Les cartes, challenges et notes sont enregistrés uniquement dans le téléphone de chaque joueur (localStorage).
+
+© 2026 Jeanne Marie Mireille Berne – Tous droits réservés.
