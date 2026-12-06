@@ -132,7 +132,22 @@ body {
 
 /* Les objectifs proposés sont cliquables */
 .carte.cliquable { cursor: pointer; }
-.carte.deja-ajoutee { opacity: 0.35; }   /* déjà dans le paquet : grisée */
+.carte.selectionnee { opacity: 0.35; }   /* sélectionnée, en attente du bouton "Ajouter" : grisée */
+
+/* Le bouton "Ajouter" reste visible en bas de l'écran pendant qu'on fait défiler les cartes */
+.bouton-flottant {
+  position: sticky;
+  bottom: 72px;             /* juste au-dessus de la barre de navigation */
+  display: block;
+  margin: 16px auto 0;
+  background: var(--jaune);  /* jaune pour bien se détacher des cartes noires */
+  color: var(--noir);
+  border: 3px solid var(--noir);
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  z-index: 5;
+}
+.bouton-flottant[hidden] { display: none; }
 
 .carte.en-modification { outline: 4px solid var(--jaune); outline-offset: 3px; }
 

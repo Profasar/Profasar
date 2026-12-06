@@ -282,16 +282,53 @@ function afficherCartes() {
   document.getElementById('nombre-cartes').textContent = p.cartes.length;
   document.getElementById('paquet-vide').hidden = p.cartes.length > 0;
 
-  // Les objectifs proposés (grisés s'ils sont déjà dans CE paquet)
+  // Les objectifs proposés : ceux déjà dans CE paquet n'y sont plus
+  // (ils ont "déménagé" dans le paquet). Toucher une carte la sélectionne
+  // (elle se grise) ; la toucher à nouveau la désélectionne.
   zonePredefinis.innerHTML = '';
+  let nombreProposes = 0;
   OBJECTIFS_PREDEFINIS.forEach(function (objectif) {
+    if (estDansLePaquet(objectif)) {
+      selection.delete(objectif);
+      return;
+    }
+    nombreProposes++;
     const carte = fabriquerCarte(objectif);
     carte.classList.add('cliquable');
-    if (estDansLePaquet(objectif)) carte.classList.add('deja-ajoutee');
-    carte.addEventListener('click', function () { ajouterCarte(objectif); });
+    if (selection.has(objectif)) carte.classList.add('selectionnee');
+    carte.addEventListener('click', function () {
+      if (selection.has(objectif)) selection.delete(objectif);
+      else selection.add(objectif);
+      carte.classList.toggle('selectionnee');
+      afficherBoutonAjouterSelection();
+    });
     zonePredefinis.appendChild(carte);
   });
+  document.getElementById('predefinis-epuises').hidden = nombreProposes > 0;
+  document.getElementById('bouton-tout-ajouter').hidden = nombreProposes === 0;
+  afficherBoutonAjouterSelection();
 }
+
+// Les objectifs proposés que le joueur a touchés, en attente du bouton "Ajouter"
+const selection = new Set();
+const boutonAjouterSelection = document.getElementById('bouton-ajouter-selection');
+
+function afficherBoutonAjouterSelection() {
+  const n = selection.size;
+  boutonAjouterSelection.hidden = n === 0;
+  boutonAjouterSelection.textContent = 'Ajouter ' + n + (n > 1 ? ' cartes' : ' carte') + ' au paquet';
+}
+
+boutonAjouterSelection.addEventListener('click', function () {
+  OBJECTIFS_PREDEFINIS.forEach(function (objectif) { // garde l'ordre de la liste
+    if (selection.has(objectif) && !estDansLePaquet(objectif)) {
+      paquetActif().cartes.push({ id: nouvelId(), texte: objectif, deCote: false });
+    }
+  });
+  selection.clear();
+  toutSauvegarder();
+  toutAfficher();
+});
 
 function estDansLePaquet(texte) {
   return paquetActif().cartes.some(function (c) { return c.texte === texte; });
@@ -359,6 +396,7 @@ document.getElementById('bouton-tout-ajouter').addEventListener('click', functio
       paquetActif().cartes.push({ id: nouvelId(), texte: objectif, deCote: false });
     }
   });
+  selection.clear();
   toutSauvegarder();
   toutAfficher();
 });
