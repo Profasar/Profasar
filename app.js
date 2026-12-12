@@ -180,23 +180,10 @@ function fabriquerBouton(texte, classe, quandOnClique) {
 
 
 // =====================================================================
-// 6. LE CHOIX DU PAQUET (les boutons ronds en haut de "Tire au sort")
+// 6. LE NOM DU PAQUET ACTIF (affiché à plusieurs endroits)
 // =====================================================================
 
 function afficherSelecteurs() {
-  document.querySelectorAll('.choix-paquet').forEach(function (zone) {
-    zone.innerHTML = '';
-    paquets.forEach(function (p) {
-      const puce = fabriquerBouton(p.nom, 'puce', function () {
-        paquetActifId = p.id;
-        toutSauvegarder();
-        toutAfficher();
-      });
-      if (p.id === paquetActif().id) puce.classList.add('actif');
-      zone.appendChild(puce);
-    });
-  });
-
   document.querySelectorAll('.nom-paquet-actif').forEach(function (endroit) {
     endroit.textContent = paquetActif().nom;
   });
@@ -582,8 +569,18 @@ function challengeDuPaquet(p) {
   return challenges.find(function (ch) { return ch.paquetId === p.id && estEnCours(ch); });
 }
 
+let paquetTirageOuvert = false; // false = on voit la liste des paquets
+
 function afficherTirage() {
+  document.getElementById('vue-tirer-paquets').hidden = paquetTirageOuvert;
+  document.getElementById('zone-tirage').hidden = !paquetTirageOuvert;
+  if (!paquetTirageOuvert) {
+    afficherPaquetsATirer();
+    return;
+  }
+
   const p = paquetActif();
+  document.getElementById('titre-paquet-tirer').textContent = p.nom;
   caseRemettre.checked = p.remettre;
 
   const message = document.getElementById('message-tirage');
@@ -620,6 +617,48 @@ function afficherTirage() {
     zoneEventail.appendChild(carte);
   }
 }
+
+// La liste des paquets : les mêmes piles que dans "Crée", sans le menu ⋯
+function afficherPaquetsATirer() {
+  const zone = document.getElementById('tirer-liste-paquets');
+  zone.innerHTML = '';
+  paquets.forEach(function (p) {
+    const pile = fabriquerPile('cliquable');
+    pile.querySelector('.pile-dessus').innerHTML =
+      '<img src="images/logo.png" alt=""><strong class="pile-nom"></strong><span class="pile-nombre"></span>';
+    pile.querySelector('.pile-nom').textContent = p.nom;
+
+    // Sous le nom : le nombre de cartes à tirer, ou "challenge en cours"
+    const nombre = cartesDisponibles(p).length;
+    let texte = nombre + (nombre > 1 ? ' cartes' : ' carte');
+    if (challengeDuPaquet(p)) texte = '⏳ challenge en cours';
+    else if (nombre === 0) texte = 'aucune carte';
+    pile.querySelector('.pile-nombre').textContent = texte;
+
+    pile.addEventListener('click', function () {
+      paquetActifId = p.id;
+      paquetTirageOuvert = true; // on ouvre ce paquet : l'éventail apparaît
+      toutSauvegarder();
+      toutAfficher();
+      window.scrollTo(0, 0);
+    });
+    zone.appendChild(pile);
+  });
+}
+
+document.getElementById('bouton-retour-tirer').addEventListener('click', function () {
+  paquetTirageOuvert = false;
+  afficherTirage();
+  window.scrollTo(0, 0);
+});
+
+// Toucher l'onglet "Tirer" ramène toujours à la liste des paquets
+document.querySelectorAll('[data-aller-vers="ecran-tirer"]').forEach(function (bouton) {
+  bouton.addEventListener('click', function () {
+    paquetTirageOuvert = false;
+    afficherTirage();
+  });
+});
 
 // Le joueur a touché une carte de l'éventail
 function choisirCarte(elementCarte, angle) {
@@ -659,20 +698,36 @@ function choisirCarte(elementCarte, angle) {
   carteVolante.style.height = grande + 'px';
   carteVolante.style.transform = 'rotate(0deg)';
 
-  // 3. Elle se retourne…
-  setTimeout(function () { carte3d.classList.add('retournee'); }, 650);
-
-  // 4. …et on propose la date de début
+  // 3. Arrivée au centre, toujours face cachée : la petite main indique de toucher la carte
+  indiceRetourner.style.top = (60 + grande + 24) + 'px';
   setTimeout(function () {
-    suiteTirage.style.top = (60 + grande + 30) + 'px';
+    indiceRetourner.classList.add('visible');
+    carteARetourner = true;
+  }, 650);
+}
+
+// 4. Le joueur touche la carte : elle se retourne, puis on propose la date de début
+const indiceRetourner = document.getElementById('indice-retourner');
+let carteARetourner = false; // vrai seulement quand la carte attend d'être retournée
+
+carteVolante.addEventListener('click', function () {
+  if (!carteARetourner) return;
+  carteARetourner = false;
+  indiceRetourner.classList.remove('visible');
+  carte3d.classList.add('retournee');
+
+  setTimeout(function () {
+    suiteTirage.style.top = indiceRetourner.style.top;
     champDate.value = aujourdhui();
     afficherDatesChallenge();
     suiteTirage.classList.add('visible');
-  }, 1400);
-}
+  }, 750);
+});
 
 function fermerTirage() {
   fenetreTirage.hidden = true;
+  carteARetourner = false;
+  indiceRetourner.classList.remove('visible');
   carteTiree = null;
   tirageEnCours = false;
 }

@@ -560,3 +560,26 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
 .bulle-profil.sans-pseudo { background: var(--creme); }
 .bulle-profil.actif { box-shadow: 0 0 0 3px var(--jaune); }   /* on est sur le profil */
 body.sans-navigation .bulle-profil { display: none; }          /* pas de bulle sur l'accueil */
+
+/* Laisser la place à la bulle du profil au-dessus des titres (sauf sur l'accueil) */
+.ecran:not(#ecran-accueil) { padding-top: 64px; }
+
+/* La carte tirée attend d'être touchée */
+.carte-volante { cursor: pointer; }
+.indice-retourner {
+  position: absolute; left: 16px; right: 16px;
+  text-align: center; color: var(--creme); font-weight: 600;
+  opacity: 0; pointer-events: none;   /* invisible tant que la carte vole */
+  transition: opacity 0.4s;
+}
+.indice-retourner.visible { opacity: 1; }
+.indice-retourner p { margin: 4px 0 0; }
+.main-indice {
+  display: inline-block;
+  font-size: 2.4rem;
+  animation: tapoter 1s ease-in-out infinite;   /* la main "tapote" en boucle */
+}
+@keyframes tapoter {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50%      { transform: translateY(-12px) scale(0.92); }
+}

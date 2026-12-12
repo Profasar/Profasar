@@ -88,10 +88,16 @@
   <section id="ecran-tirer" class="ecran">
     <h2 class="titre-ecran">2. Tire au sort</h2>
 
-    <p class="aide">Dans quel paquet veux-tu tirer ?</p>
-    <div id="selecteur-tirer" class="choix-paquet"></div>
+    <!-- VUE A : les paquets proposés au joueur -->
+    <div id="vue-tirer-paquets">
+      <div id="tirer-liste-paquets" class="grille-paquets"></div>
+    </div>
 
-    <div id="zone-tirage">
+    <!-- VUE B : le paquet choisi, étalé en éventail -->
+    <div id="zone-tirage" hidden>
+      <button type="button" id="bouton-retour-tirer" class="bouton-retour">← Mes paquets</button>
+      <h3 id="titre-paquet-tirer" class="titre-paquet"></h3>
+
       <label class="reglage">
         <input type="checkbox" id="reglage-remettre">
         Remettre automatiquement la carte tirée dans ce paquet
@@ -171,6 +177,11 @@
         <div class="face face-dos dos-carte"><span>Profasar</span><img src="images/logo.png" alt=""></div>
         <div class="face face-devant carte"><span id="texte-carte-tiree"></span></div>
       </div>
+    </div>
+    <!-- L'indice : une petite main qui tapote la carte -->
+    <div id="indice-retourner" class="indice-retourner">
+      <span class="main-indice" aria-hidden="true">👆</span>
+      <p>Touche la carte pour la retourner</p>
     </div>
     <div id="suite-tirage" class="suite-tirage">
       <label class="champ-date">
