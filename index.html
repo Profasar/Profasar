@@ -195,6 +195,18 @@
     </div>
   </div>
 
+  <!-- FENÊTRE DE SAISIE (nommer ou renommer un paquet) -->
+  <div id="fenetre-saisie" class="fenetre fenetre-centree" hidden>
+    <form id="formulaire-saisie" class="boite">
+      <p id="titre-saisie" class="question"></p>
+      <input type="text" id="champ-saisie" class="champ-saisie" maxlength="40" autocomplete="off">
+      <div class="boutons-confirmation">
+        <button type="button" id="saisie-annuler" class="bouton-discret">Annuler</button>
+        <button type="submit" class="bouton">OK</button>
+      </div>
+    </form>
+  </div>
+
   <!-- FENÊTRE DE CONFIRMATION ("Veux-tu vraiment… ?") -->
   <div id="fenetre-confirmation" class="fenetre fenetre-centree" hidden>
     <div class="boite">

@@ -292,12 +292,38 @@ document.getElementById('bouton-retour-paquets').addEventListener('click', funct
   window.scrollTo(0, 0);
 });
 
+// Notre propre fenêtre pour écrire un nom (à la place de celle du navigateur)
+const fenetreSaisie = document.getElementById('fenetre-saisie');
+const champSaisie   = document.getElementById('champ-saisie');
+let actionSiOk = null; // ce qu'il faudra faire avec le texte écrit
+
+function demanderTexte(titre, valeurDeDepart, siOk) {
+  document.getElementById('titre-saisie').textContent = titre;
+  champSaisie.value = valeurDeDepart;
+  actionSiOk = siOk;
+  fenetreSaisie.hidden = false;
+  champSaisie.focus();
+}
+
+// "OK" (ou la touche Entrée du clavier) envoie le formulaire
+document.getElementById('formulaire-saisie').addEventListener('submit', function (evenement) {
+  evenement.preventDefault();
+  const texte = champSaisie.value.trim();
+  if (!texte) return;            // rien d'écrit : on attend
+  fenetreSaisie.hidden = true;
+  actionSiOk(texte);
+});
+
+document.getElementById('saisie-annuler').addEventListener('click', function () {
+  fenetreSaisie.hidden = true;
+});
+
 function creerPaquet() {
-  const nom = prompt('Nom du nouveau paquet ? (ex : Sport, Cuisine, Bien-être…)');
-  if (!nom || !nom.trim()) return;
-  const nouveau = { id: nouvelId(), nom: nom.trim(), remettre: true, cartes: [] };
-  paquets.push(nouveau);
-  ouvrirPaquet(nouveau.id); // on entre directement dans le nouveau paquet
+  demanderTexte('Nouveau paquet', '', function (nom) {
+    const nouveau = { id: nouvelId(), nom: nom, remettre: true, cartes: [] };
+    paquets.push(nouveau);
+    ouvrirPaquet(nouveau.id); // on entre directement dans le nouveau paquet
+  });
 }
 
 // ----- 7b. Le menu "⋯" : Renommer / Supprimer -----
@@ -327,11 +353,11 @@ document.getElementById('menu-renommer').addEventListener('click', function () {
   const p = paquets.find(function (x) { return x.id === idPaquetDuMenu; });
   fermerMenuPaquet();
   if (!p) return;
-  const nom = prompt('Nouveau nom du paquet :', p.nom);
-  if (!nom || !nom.trim()) return;
-  p.nom = nom.trim();
-  toutSauvegarder();
-  toutAfficher();
+  demanderTexte('Renommer le paquet', p.nom, function (nom) {
+    p.nom = nom;
+    toutSauvegarder();
+    toutAfficher();
+  });
 });
 
 document.getElementById('menu-supprimer').addEventListener('click', function () {
@@ -339,14 +365,18 @@ document.getElementById('menu-supprimer').addEventListener('click', function () 
   fermerMenuPaquet();
   if (!p) return;
   if (paquets.length === 1) {
-    alert('Il te faut au moins un paquet. Tu peux le renommer ou vider ses cartes.');
+    informer('Impossible de supprimer', 'Il te faut au moins un paquet. Tu peux le renommer ou vider ses cartes.');
     return;
   }
-  if (!confirm('Supprimer le paquet « ' + p.nom + ' » et ses ' + p.cartes.length + ' cartes ?')) return;
-  paquets = paquets.filter(function (autre) { return autre.id !== p.id; });
-  if (paquetActifId === p.id) paquetActifId = paquets[0].id;
-  toutSauvegarder();
-  toutAfficher();
+  demanderConfirmation('Supprimer le paquet ?',
+    p.cartes.length === 0 ? '« ' + p.nom + ' » sera supprimé.'
+      : '« ' + p.nom + ' » et ' + (p.cartes.length > 1 ? 'ses ' + p.cartes.length + ' cartes' : 'sa carte') + ' seront supprimés.',
+    function () {
+      paquets = paquets.filter(function (autre) { return autre.id !== p.id; });
+      if (paquetActifId === p.id) paquetActifId = paquets[0].id;
+      toutSauvegarder();
+      toutAfficher();
+    });
 });
 
 // ----- 7c. Le paquet ouvert -----
@@ -862,8 +892,17 @@ let actionSiOui = null; // ce qu'il faudra faire si le joueur répond "Oui"
 function demanderConfirmation(question, detail, siOui) {
   document.getElementById('question-confirmation').textContent = question;
   document.getElementById('detail-confirmation').textContent = detail;
+  document.getElementById('confirmation-non').hidden = false;
+  document.getElementById('confirmation-oui').textContent = 'Oui';
   actionSiOui = siOui;
   fenetreConfirmation.hidden = false;
+}
+
+// La même fenêtre, avec un seul bouton "OK" : juste pour informer
+function informer(titre, detail) {
+  demanderConfirmation(titre, detail, null);
+  document.getElementById('confirmation-non').hidden = true;
+  document.getElementById('confirmation-oui').textContent = 'OK';
 }
 
 document.getElementById('confirmation-oui').addEventListener('click', function () {
