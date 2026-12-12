@@ -454,7 +454,7 @@ let carteOuverte = null; // la carte dont la fiche est ouverte
 
 function ouvrirFicheCarte(carte) {
   carteOuverte = carte;
-  titreCarte.textContent = carte.texte;
+  document.getElementById('carte-titre-texte').textContent = carte.texte;
   titreCarte.hidden = false;
   editionTitre.hidden = true;
   document.getElementById('carte-remettre').hidden = !carte.deCote;

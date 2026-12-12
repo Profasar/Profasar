@@ -231,8 +231,13 @@
   <!-- FICHE D'UNE CARTE DU PAQUET : son titre (modifiable en le touchant) + ses notes -->
   <div id="fenetre-carte" class="fenetre fenetre-defilante" hidden>
     <div class="boite boite-large">
-      <p class="aide">Touche le titre pour le modifier.</p>
-      <h3 id="carte-titre" class="titre-carte" role="button" tabindex="0"></h3>
+      <!-- Le titre, suivi d'un petit crayon dessiné (svg) qui indique qu'on peut le modifier -->
+      <h3 id="carte-titre" class="titre-carte" role="button" tabindex="0" aria-label="Modifier le titre">
+        <span id="carte-titre-texte"></span>
+        <svg class="icone-crayon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 20h4L19 9l-4-4L4 16v4z M14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </h3>
       <div id="carte-edition" hidden>
         <textarea id="carte-champ-titre" class="zone-note" maxlength="150" rows="3"></textarea>
         <p id="carte-erreur" class="aide" hidden>Cette carte existe déjà dans ce paquet.</p>

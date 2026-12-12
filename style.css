@@ -593,6 +593,12 @@ body.sans-navigation .bulle-profil { display: none; }          /* pas de bulle s
   cursor: pointer;
 }
 #fenetre-carte .aide { text-align: center; }
+.icone-crayon {
+  width: 0.75em; height: 0.75em;   /* suit la taille du titre */
+  margin-left: 6px;
+  vertical-align: baseline;
+  opacity: 0.55;
+}
 #carte-edition { margin-bottom: 12px; }
 #carte-champ-titre { width: 100%; }
 #carte-remettre { display: block; margin: 0 auto 8px; }
