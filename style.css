@@ -123,14 +123,15 @@ body.sans-navigation .navigation { display: none; } /* cachée sur l'écran d'ac
 
 /* Une carte du paquet : le texte en haut, les boutons en bas */
 .carte { position: relative; flex-direction: column; text-align: center; }
-.actions-carte {
-  position: absolute; bottom: 6px; right: 6px;
-  display: flex; gap: 4px;
+/* La petite croix discrète, en haut à droite d'une carte du paquet */
+.croix-carte {
+  position: absolute; top: 2px; right: 2px;
+  background: none; border: none;
+  color: var(--jaune); opacity: 0.55;
+  font-size: 1.4rem; line-height: 1;
+  padding: 6px 8px; cursor: pointer;
 }
-.actions-carte button {
-  background: none; border: none; font-size: 1.1rem;
-  cursor: pointer; padding: 4px;
-}
+.croix-carte:hover { opacity: 1; }
 
 /* Les objectifs proposés sont cliquables */
 .carte.cliquable { cursor: pointer; }
@@ -150,7 +151,6 @@ body.sans-navigation .navigation { display: none; } /* cachée sur l'écran d'ac
   z-index: 5;
 }
 
-.carte.en-modification { outline: 4px solid var(--jaune); outline-offset: 3px; }
 
 .reglage {
   display: flex; gap: 10px; align-items: center;
@@ -583,3 +583,16 @@ body.sans-navigation .bulle-profil { display: none; }          /* pas de bulle s
   0%, 100% { transform: translateY(0) scale(1); }
   50%      { transform: translateY(-12px) scale(0.92); }
 }
+
+/* La fiche d'une carte : le titre se touche pour être modifié */
+.titre-carte {
+  font-family: 'Fjalla One', sans-serif; font-weight: 400;
+  font-size: 1.5rem; line-height: 1.3; text-align: center;
+  margin: 4px 0 12px; padding-bottom: 6px;
+  border-bottom: 2px dashed var(--noir);   /* le pointillé suggère qu'on peut écrire */
+  cursor: pointer;
+}
+#fenetre-carte .aide { text-align: center; }
+#carte-edition { margin-bottom: 12px; }
+#carte-champ-titre { width: 100%; }
+#carte-remettre { display: block; margin: 0 auto 8px; }

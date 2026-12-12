@@ -205,12 +205,10 @@ const zoneResultats   = document.getElementById('resultats-recherche');
 const champRecherche  = document.getElementById('recherche-idees');
 const formulaireCarte = document.getElementById('formulaire-carte');
 const champTexte      = document.getElementById('texte-carte');
-const boutonValider   = document.getElementById('bouton-valider');
 const boutonAjouterSelection = document.getElementById('bouton-ajouter-selection');
 const menuPaquet      = document.getElementById('menu-paquet');
 
 let paquetOuvert = false;    // false = on voit la liste des paquets
-let idEnModification = null; // la carte en cours de modification (null = aucune)
 let idPaquetDuMenu = null;   // le paquet dont le menu "⋯" est ouvert
 const selection = new Set(); // les idées touchées, en attente du bouton "Ajouter"
 
@@ -264,7 +262,7 @@ function afficherListePaquets() {
 function ouvrirPaquet(id) {
   paquetActifId = id;
   paquetOuvert = true;
-  arreterModification();
+  fermerFormulaire();
   viderRecherche();
   toutSauvegarder();
   toutAfficher();
@@ -273,7 +271,7 @@ function ouvrirPaquet(id) {
 
 document.getElementById('bouton-retour-paquets').addEventListener('click', function () {
   paquetOuvert = false;
-  arreterModification();
+  fermerFormulaire();
   viderRecherche();
   afficherCartes();
   window.scrollTo(0, 0);
@@ -345,10 +343,7 @@ function afficherPaquetOuvert() {
   zonePaquet.innerHTML = '';
   p.cartes.forEach(function (c) {
     const carte = fabriquerCarte(c.texte);
-    if (c.id === idEnModification) carte.classList.add('en-modification');
-
-    const actions = document.createElement('div');
-    actions.className = 'actions-carte';
+    carte.classList.add('cliquable');
 
     if (c.deCote) {
       carte.classList.add('de-cote');
@@ -356,22 +351,18 @@ function afficherPaquetOuvert() {
       etiquette.className = 'etiquette';
       etiquette.textContent = 'de côté';
       carte.appendChild(etiquette);
-      const boutonRemettre = fabriquerBouton('↩️', '', function () {
-        c.deCote = false;  // la carte revient dans le paquet
-        toutSauvegarder();
-        toutAfficher();
-      });
-      boutonRemettre.title = 'Remettre dans le paquet';
-      actions.appendChild(boutonRemettre);
     }
 
-    const boutonModifier = fabriquerBouton('✏️', '', function () { commencerModification(c.id); });
-    boutonModifier.title = 'Modifier';
-    const boutonSupprimer = fabriquerBouton('🗑️', '', function () { supprimerCarte(c.id); });
-    boutonSupprimer.title = 'Supprimer';
+    // La petite croix en haut à droite : supprimer
+    const croix = fabriquerBouton('×', 'croix-carte', function (evenement) {
+      evenement.stopPropagation(); // sinon toucher la croix ouvrirait aussi la fiche
+      supprimerCarte(c);
+    });
+    croix.setAttribute('aria-label', 'Supprimer ce challenge');
+    carte.appendChild(croix);
 
-    actions.append(boutonModifier, boutonSupprimer);
-    carte.appendChild(actions);
+    // Toucher la carte : ouvrir sa fiche (titre modifiable + notes)
+    carte.addEventListener('click', function () { ouvrirFicheCarte(c); });
     zonePaquet.appendChild(carte);
   });
 
@@ -400,16 +391,21 @@ function ajouterCarte(texte) {
   toutAfficher();
 }
 
-function supprimerCarte(id) {
-  if (!confirm('Supprimer cette carte du paquet ?')) return;
+function supprimerCarte(carte) {
   const p = paquetActif();
-  p.cartes = p.cartes.filter(function (c) { return c.id !== id; });
-  if (id === idEnModification) arreterModification();
-  toutSauvegarder();
-  toutAfficher();
+  demanderConfirmation(
+    'Supprimer le challenge ?',
+    '« ' + carte.texte + ' » sera retiré du paquet « ' + p.nom + ' ». Tes notes restent dans ton profil.',
+    function () {
+      // On garde toutes les cartes SAUF celle-ci
+      p.cartes = p.cartes.filter(function (c) { return c.id !== carte.id; });
+      toutSauvegarder();
+      toutAfficher();
+    }
+  );
 }
 
-// ----- 7d. Écrire ou modifier un challenge -----
+// ----- 7d. Écrire un nouveau challenge -----
 
 function ouvrirFormulaire() {
   formulaireCarte.hidden = false;
@@ -420,18 +416,8 @@ function ouvrirFormulaire() {
 
 document.getElementById('bouton-premier-challenge').addEventListener('click', ouvrirFormulaire);
 
-function commencerModification(id) {
-  const carte = paquetActif().cartes.find(function (c) { return c.id === id; });
-  idEnModification = id;
-  champTexte.value = carte.texte;
-  boutonValider.textContent = 'Enregistrer la modification';
-  ouvrirFormulaire();
-}
-
-function arreterModification() {
-  idEnModification = null;
+function fermerFormulaire() {
   champTexte.value = '';
-  boutonValider.textContent = 'Ajouter au paquet';
   formulaireCarte.hidden = true;
 }
 
@@ -439,21 +425,92 @@ formulaireCarte.addEventListener('submit', function (evenement) {
   evenement.preventDefault(); // empêche la page de se recharger
   const texte = champTexte.value.trim();
   if (!texte) return;
+  fermerFormulaire();
+  ajouterCarte(texte);
+});
 
-  if (idEnModification) {
-    const carte = paquetActif().cartes.find(function (c) { return c.id === idEnModification; });
-    carte.texte = texte;
-    arreterModification();
-    toutSauvegarder();
-    toutAfficher();
-  } else {
-    arreterModification();
-    ajouterCarte(texte);
+// ----- 7d bis. La fiche d'une carte : titre modifiable + notes -----
+
+const fenetreCarte    = document.getElementById('fenetre-carte');
+const titreCarte      = document.getElementById('carte-titre');
+const editionTitre    = document.getElementById('carte-edition');
+const champTitreCarte = document.getElementById('carte-champ-titre');
+let carteOuverte = null; // la carte dont la fiche est ouverte
+
+function ouvrirFicheCarte(carte) {
+  carteOuverte = carte;
+  titreCarte.textContent = carte.texte;
+  titreCarte.hidden = false;
+  editionTitre.hidden = true;
+  document.getElementById('carte-remettre').hidden = !carte.deCote;
+
+  // Les notes : celles de tous les essais de cette carte (même texte)
+  const zone = document.getElementById('carte-notes');
+  zone.innerHTML = '';
+  const essais = essaisDeLaCarte(carte.texte);
+  if (essais.length === 0) {
+    const vide = document.createElement('p');
+    vide.className = 'aide';
+    vide.textContent = 'Pas encore de notes : cette carte n’a jamais été tirée.';
+    zone.appendChild(vide);
   }
+  for (let k = essais.length - 1; k >= 0; k--) {  // du plus récent au plus ancien
+    zone.appendChild(fabriquerBlocEssai(essais[k], k + 1));
+  }
+
+  fenetreCarte.hidden = false;
+  fenetreCarte.scrollTop = 0;
+}
+
+// Toucher le titre : il se transforme en zone de texte
+titreCarte.addEventListener('click', function () {
+  champTitreCarte.value = carteOuverte.texte;
+  document.getElementById('carte-erreur').hidden = true;
+  titreCarte.hidden = true;
+  editionTitre.hidden = false;
+  champTitreCarte.focus();
+});
+
+document.getElementById('carte-annuler-titre').addEventListener('click', function () {
+  titreCarte.hidden = false;
+  editionTitre.hidden = true;
+});
+
+document.getElementById('carte-enregistrer-titre').addEventListener('click', function () {
+  const ancien = carteOuverte.texte;
+  const nouveau = champTitreCarte.value.trim();
+  if (!nouveau) return;
+  if (nouveau !== ancien && estDansLePaquet(nouveau)) {   // pas de doublon dans le paquet
+    document.getElementById('carte-erreur').hidden = false;
+    return;
+  }
+  carteOuverte.texte = nouveau;
+
+  // Les challenges déjà tirés avec cette carte (dans ce paquet) suivent le nouveau nom :
+  // ainsi les notes restent rattachées à la carte.
+  challenges.forEach(function (ch) {
+    if (ch.texte === ancien && ch.paquetId === paquetActif().id) ch.texte = nouveau;
+  });
+
+  toutSauvegarder();
+  toutAfficher();
+  ouvrirFicheCarte(carteOuverte); // on réaffiche la fiche avec le nouveau titre
+});
+
+document.getElementById('carte-remettre').addEventListener('click', function () {
+  carteOuverte.deCote = false; // la carte revient dans le paquet
+  toutSauvegarder();
+  toutAfficher();
+  ouvrirFicheCarte(carteOuverte);
+});
+
+document.getElementById('fermer-carte').addEventListener('click', function () {
+  fenetreCarte.hidden = true;
+  carteOuverte = null;
 });
 
 document.getElementById('bouton-annuler').addEventListener('click', function () {
-  arreterModification();
+  fermerFormulaire();
   afficherCartes();
 });
 
@@ -534,7 +591,7 @@ boutonAjouterSelection.addEventListener('click', function () {
 document.querySelectorAll('[data-aller-vers="ecran-creer"]').forEach(function (bouton) {
   bouton.addEventListener('click', function () {
     paquetOuvert = false;
-    arreterModification();
+    fermerFormulaire();
     viderRecherche();
     fermerMenuPaquet();
     afficherCartes();
@@ -1338,6 +1395,48 @@ document.getElementById('confirmer-retenter').addEventListener('click', function
   afficherEcran('ecran-accomplis');
 });
 
+// Fabrique le petit bloc qui résume un essai : dates, résultat, notes
+function fabriquerBlocEssai(e, numero) {
+  const t = e.essai;
+  const bloc = document.createElement('div');
+  bloc.className = 'tentative';
+
+  let resultat = t.jours.filter(Boolean).length + '/6';
+  if (t.annule) resultat += ' · abandonné';
+  else if (t.jours.every(Boolean)) resultat += ' · accompli ✓';
+  else if (e.challenge && estEnCours(t)) resultat += ' · en cours';
+
+  const titre = document.createElement('p');
+  titre.className = 'tentative-titre';
+  titre.textContent = 'Essai ' + numero + ' · du ' + formaterDate(t.dateDebut) + ' au '
+    + formaterDate(ajouterJours(t.dateDebut, 5)) + ' · ' + resultat;
+  bloc.appendChild(titre);
+
+  let aDesNotes = false;
+  (t.notes || []).forEach(function (note, i) {
+    if (!note) return;
+    aDesNotes = true;
+    const ligne = document.createElement('p');
+    ligne.className = 'tentative-note';
+    ligne.textContent = 'Jour ' + (i + 1) + ' : ' + note;
+    bloc.appendChild(ligne);
+  });
+  if (t.bilan) {
+    aDesNotes = true;
+    const ligne = document.createElement('p');
+    ligne.className = 'tentative-note';
+    ligne.textContent = 'Bilan : ' + t.bilan;
+    bloc.appendChild(ligne);
+  }
+  if (!aDesNotes) {
+    const ligne = document.createElement('p');
+    ligne.className = 'tentative-note';
+    ligne.textContent = 'Pas de notes pour cet essai.';
+    bloc.appendChild(ligne);
+  }
+  return bloc;
+}
+
 // Les autres essais de cette carte, en lecture seule, du plus récent au plus ancien
 function afficherTentatives(ch) {
   const zone = document.getElementById('zone-tentatives');
@@ -1349,46 +1448,8 @@ function afficherTentatives(ch) {
   if (zone.hidden) return;
 
   for (let k = essais.length - 1; k >= 0; k--) {  // on part de la fin = le plus récent
-    const t = essais[k].essai;
     if (essais[k].challenge === ch) continue;      // celui qu'on regarde déjà au-dessus
-
-    const bloc = document.createElement('div');
-    bloc.className = 'tentative';
-
-    let resultat = t.jours.filter(Boolean).length + '/6';
-    if (t.annule) resultat += ' · abandonné';
-    else if (t.jours.every(Boolean)) resultat += ' · accompli ✓';
-    else if (essais[k].challenge && estEnCours(t)) resultat += ' · en cours';
-
-    const titre = document.createElement('p');
-    titre.className = 'tentative-titre';
-    titre.textContent = 'Essai ' + (k + 1) + ' · du ' + formaterDate(t.dateDebut) + ' au '
-      + formaterDate(ajouterJours(t.dateDebut, 5)) + ' · ' + resultat;
-    bloc.appendChild(titre);
-
-    let aDesNotes = false;
-    (t.notes || []).forEach(function (note, i) {
-      if (!note) return;
-      aDesNotes = true;
-      const ligne = document.createElement('p');
-      ligne.className = 'tentative-note';
-      ligne.textContent = 'Jour ' + (i + 1) + ' : ' + note;
-      bloc.appendChild(ligne);
-    });
-    if (t.bilan) {
-      aDesNotes = true;
-      const ligne = document.createElement('p');
-      ligne.className = 'tentative-note';
-      ligne.textContent = 'Bilan : ' + t.bilan;
-      bloc.appendChild(ligne);
-    }
-    if (!aDesNotes) {
-      const ligne = document.createElement('p');
-      ligne.className = 'tentative-note';
-      ligne.textContent = 'Pas de notes pour cet essai.';
-      bloc.appendChild(ligne);
-    }
-    liste.appendChild(bloc);
+    liste.appendChild(fabriquerBlocEssai(essais[k], k + 1));
   }
 }
 
