@@ -130,7 +130,20 @@ function estEnCours(challenge) {
 // 4. CHANGER D'ÉCRAN
 // =====================================================================
 
+let ecranActuel = null; // l'écran affiché en ce moment
+
+// Retenir où se trouve le joueur (écran + paquet ouvert), pour l'y remettre s'il recharge la page
+function sauvegarderPosition() {
+  if (!ecranActuel) return; // pendant le démarrage, rien à retenir encore
+  sauvegarder('profasar-position', {
+    ecran: ecranActuel,
+    paquetOuvert: paquetOuvert,             // un paquet ouvert dans "Crée" ?
+    paquetTirageOuvert: paquetTirageOuvert  // un paquet ouvert dans "Tirer" ?
+  });
+}
+
 function afficherEcran(idEcran) {
+  ecranActuel = idEcran;
   document.querySelectorAll('.ecran').forEach(function (ecran) {
     ecran.classList.remove('actif');
   });
@@ -145,6 +158,7 @@ function afficherEcran(idEcran) {
     bouton.classList.toggle('actif', bouton.dataset.allerVers === idEcran);
   });
   window.scrollTo(0, 0);
+  sauvegarderPosition();
 }
 
 document.querySelectorAll('[data-aller-vers]').forEach(function (bouton) {
@@ -217,6 +231,7 @@ function afficherCartes() {
   vuePaquet.hidden = !paquetOuvert;
   if (paquetOuvert) afficherPaquetOuvert();
   else afficherListePaquets();
+  sauvegarderPosition();
 }
 
 // ----- 7a. La liste des paquets -----
@@ -629,6 +644,7 @@ function challengeDuPaquet(p) {
 let paquetTirageOuvert = false; // false = on voit la liste des paquets
 
 function afficherTirage() {
+  sauvegarderPosition();
   document.getElementById('vue-tirer-paquets').hidden = paquetTirageOuvert;
   document.getElementById('zone-tirage').hidden = !paquetTirageOuvert;
   if (!paquetTirageOuvert) {
@@ -1466,13 +1482,27 @@ function toutAfficher() {
   afficherProfil();
 }
 
+// Là où le joueur était la dernière fois (s'il a rechargé la page, par exemple)
+const position = charger('profasar-position', null);
+// Le paquet qui était ouvert existe-t-il toujours ? (.some = "au moins un qui…")
+const paquetExiste = paquets.some(function (p) { return p.id === paquetActifId; });
+if (position && paquetExiste) {
+  paquetOuvert = position.paquetOuvert;
+  paquetTirageOuvert = position.paquetTirageOuvert;
+}
+
 toutAfficher();
 
 // La toute première fois, on montre l'accueil (avec "Commencer").
-// Les fois d'après, on arrive directement sur "Crée".
+// Les fois d'après, on revient sur le dernier écran visité (ou sur "Crée").
 const dejaVenu = charger('profasar-deja-venu', false);
 if (dejaVenu) {
-  afficherEcran('ecran-creer');
+  const ecransPossibles = ['ecran-creer', 'ecran-tirer', 'ecran-accomplis', 'ecran-profil'];
+  if (position && ecransPossibles.includes(position.ecran)) {
+    afficherEcran(position.ecran);
+  } else {
+    afficherEcran('ecran-creer');
+  }
 } else {
   afficherEcran('ecran-accueil');
   sauvegarder('profasar-deja-venu', true); // le téléphone s'en souviendra
