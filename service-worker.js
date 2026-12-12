@@ -31,27 +31,24 @@ self.addEventListener('activate', function (evenement) {
   evenement.waitUntil(self.clients.claim());
 });
 
-// 2. À chaque demande de fichier, stratégie "copie d'abord, mise à jour ensuite" :
-//    on donne tout de suite la copie (rapide, marche hors connexion)
-//    ET on va chercher la nouvelle version sur internet pour la prochaine fois.
-//    Résultat : quand l'appli est mise à jour en ligne, tu vois la nouveauté
-//    à la 2e ouverture, sans rien faire.
+// 2. À chaque demande de fichier, stratégie "internet d'abord, copie si pas de réseau" :
+//    - avec internet : on prend toujours la version la plus récente en ligne
+//      (et on met la copie à jour au passage) → tes modifications apparaissent tout de suite ;
+//    - sans internet : on donne la copie gardée dans le téléphone (métro, avion…).
 self.addEventListener('fetch', function (evenement) {
   if (evenement.request.method !== 'GET') return;
 
   evenement.respondWith(
-    caches.open(NOM_DU_CACHE).then(function (cache) {
-      return cache.match(evenement.request).then(function (copie) {
-        const versionEnLigne = fetch(evenement.request).then(function (reponse) {
-          if (reponse.ok || reponse.type === 'opaque') {
-            cache.put(evenement.request, reponse.clone()); // on met la copie à jour
-          }
-          return reponse;
-        }).catch(function () {
-          return copie; // pas de connexion : tant pis, on garde la copie
-        });
-        return copie || versionEnLigne;
-      });
+    // cache: 'no-cache' = demander au serveur s'il y a du nouveau, sans se fier aux copies du navigateur
+    fetch(evenement.request, { cache: 'no-cache' }).then(function (reponse) {
+      if (reponse.ok) {
+        const copie = reponse.clone();
+        caches.open(NOM_DU_CACHE).then(function (cache) { cache.put(evenement.request, copie); });
+      }
+      return reponse;
+    }).catch(function () {
+      // Pas de connexion : on cherche la copie
+      return caches.match(evenement.request);
     })
   );
 });
