@@ -702,7 +702,7 @@ function afficherTirage() {
     message.textContent = 'Aucune carte disponible dans ce paquet. Ajoute-en dans « Crée ».';
     return;
   }
-  message.textContent = 'Choisis une carte (' + nombre + (nombre > 1 ? ' cartes' : ' carte') + ' dans le paquet)';
+  message.textContent = 'Choisis une carte';
 
   // On fabrique l'éventail : chaque carte reçoit un angle différent
   const nombreAffiche = Math.min(nombre, CARTES_MAX_EVENTAIL);
@@ -1507,6 +1507,31 @@ function afficherTentatives(ch) {
     liste.appendChild(fabriquerBlocEssai(essais[k], k + 1));
   }
 }
+
+
+// =====================================================================
+// 13 quater. FERMER UNE FENÊTRE EN TOUCHANT À CÔTÉ
+// =====================================================================
+// Toucher la zone sombre autour d'une fenêtre fait comme son bouton
+// "Fermer" (ou "Non", "Annuler"). On associe chaque fenêtre à son bouton :
+const boutonsDeFermeture = {
+  'fenetre-carte':        'fermer-carte',
+  'fenetre-detail':       'fermer-detail',
+  'fenetre-conseils':     'fermer-conseils',
+  'fenetre-confirmation': 'confirmation-non',
+  'fenetre-saisie':       'saisie-annuler'
+};
+
+Object.keys(boutonsDeFermeture).forEach(function (idFenetre) {
+  const fenetre = document.getElementById(idFenetre);
+  fenetre.addEventListener('click', function (evenement) {
+    // evenement.target = l'endroit exact touché. Si c'est la fenêtre elle-même
+    // (le fond sombre) et pas la boîte claire au milieu, on ferme.
+    if (evenement.target === fenetre) {
+      document.getElementById(boutonsDeFermeture[idFenetre]).click();
+    }
+  });
+});
 
 
 // =====================================================================

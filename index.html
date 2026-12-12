@@ -98,12 +98,6 @@
       <button type="button" id="bouton-retour-tirer" class="bouton-retour">← Mes paquets</button>
       <h3 id="titre-paquet-tirer" class="titre-paquet"></h3>
 
-      <label class="reglage">
-        <input type="checkbox" id="reglage-remettre">
-        Remettre automatiquement la carte tirée dans ce paquet
-      </label>
-      <p class="aide">Décoché : la carte tirée est mise de côté et ne sortira plus.</p>
-
       <p id="message-tirage" class="message-tirage"></p>
       <!-- L'éventail de cartes face cachée : app.js fabrique une carte par carte disponible -->
       <div id="eventail" class="eventail"></div>
@@ -189,6 +183,11 @@
         <input type="date" id="date-debut">
       </label>
       <p id="dates-challenge"></p>
+      <!-- Le réglage du paquet : il n'apparaît qu'une fois la carte retournée -->
+      <label class="reglage">
+        <input type="checkbox" id="reglage-remettre">
+        Remettre la carte dans le paquet
+      </label>
       <button type="button" id="bouton-lancer" class="bouton bouton-jaune">Lancer le challenge</button>
       <br>
       <button type="button" id="bouton-annuler-tirage" class="bouton-discret bouton-clair">Remettre la carte</button>
