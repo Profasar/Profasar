@@ -23,6 +23,9 @@
 </head>
 <body>
 
+  <!-- LA BULLE DU PROFIL, en haut à gauche (app.js y met la 1re lettre du pseudo) -->
+  <button type="button" id="bulle-profil" class="bulle-profil" data-aller-vers="ecran-profil" aria-label="Mon profil"></button>
+
   <!-- ÉCRAN D'ACCUEIL (jaune, comme ta 1re maquette) -->
   <section id="ecran-accueil" class="ecran ecran-jaune actif">
     <h1 class="nom-jeu">Profasar</h1>
@@ -109,17 +112,48 @@
     <div id="liste-challenges"></div>
   </section>
 
-  <!-- ÉCRAN HISTORIQUE -->
-  <section id="ecran-historique" class="ecran">
-    <h2 class="titre-ecran">Historique</h2>
-    <p id="bilan-historique" class="bilan"></p>
-    <p id="historique-vide" class="aide">Aucun challenge terminé pour l'instant. Ils arriveront ici à la fin de leurs 6 jours.</p>
-    <div id="filtre-historique" class="filtres">
-      <button type="button" class="puce actif" data-filtre="tous">Tous</button>
-      <button type="button" class="puce" data-filtre="reussis">✓ Réussis</button>
-      <button type="button" class="puce" data-filtre="rates">✗ Ratés</button>
+  <!-- ÉCRAN PROFIL (ouvert par la bulle en haut à gauche) : les infos du joueur + l'historique de ses cartes -->
+  <section id="ecran-profil" class="ecran">
+    <h2 class="titre-ecran">Profil</h2>
+
+    <!-- 1. Les informations générales du joueur -->
+    <div class="fiche-joueur">
+      <div id="avatar-joueur" class="avatar"></div>
+      <input type="text" id="pseudo-joueur" class="champ-pseudo" maxlength="30"
+             placeholder="Écris ton pseudo ici" aria-label="Ton pseudo">
+      <div class="stats">
+        <div><strong id="stat-tirees">0</strong><span>cartes tirées</span></div>
+        <div><strong id="stat-accomplies">0</strong><span>accomplies</span></div>
+        <div><strong id="stat-en-cours">0</strong><span>en cours</span></div>
+      </div>
     </div>
-    <p id="historique-aide" class="aide">Touche une carte pour relire ou compléter tes notes.</p>
+
+    <!-- 2. Le calendrier : les jours où le joueur a tenu ses challenges -->
+    <h3 class="sous-titre">Mon calendrier</h3>
+    <div class="calendrier">
+      <div class="calendrier-entete">
+        <button type="button" id="mois-precedent" aria-label="Mois précédent">‹</button>
+        <strong id="nom-mois"></strong>
+        <button type="button" id="mois-suivant" aria-label="Mois suivant">›</button>
+      </div>
+      <div class="calendrier-semaine">
+        <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
+      </div>
+      <!-- app.js fabrique ici une case par jour du mois -->
+      <div id="grille-calendrier" class="calendrier-grille"></div>
+      <p id="resume-mois" class="aide"></p>
+      <div id="detail-jour" class="detail-jour" hidden></div>
+    </div>
+
+    <!-- 3. L'historique : chaque carte tirée n'apparaît qu'une fois -->
+    <h3 class="sous-titre">Historique des cartes</h3>
+    <p id="historique-vide" class="aide">Aucune carte tirée pour l'instant. Va dans « Tirer » !</p>
+    <div id="filtre-historique" class="filtres">
+      <button type="button" class="puce actif" data-filtre="toutes">Toutes</button>
+      <button type="button" class="puce" data-filtre="accomplies">✓ Accomplies</button>
+      <button type="button" class="puce" data-filtre="non-accomplies">✗ Non accomplies</button>
+    </div>
+    <p id="historique-aide" class="aide">Touche une carte pour retrouver toutes tes notes.</p>
     <div id="liste-historique" class="grille-cartes"></div>
   </section>
 
@@ -128,7 +162,6 @@
     <button data-aller-vers="ecran-creer">Créer</button>
     <button data-aller-vers="ecran-tirer">Tirer</button>
     <button data-aller-vers="ecran-accomplis">Accomplis</button>
-    <button data-aller-vers="ecran-historique">Historique</button>
   </nav>
 
   <!-- FENÊTRE DU TIRAGE : la carte choisie vient devant l'écran et se retourne -->
@@ -191,16 +224,17 @@
       <div id="detail-carte"></div>
       <p id="detail-statut" class="statut"></p>
 
-      <!-- Pour un challenge raté : le retenter -->
-      <div id="zone-retenter" class="zone-retenter" hidden>
-        <button type="button" id="bouton-retenter" class="bouton">🔁 Retenter ce challenge</button>
+      <!-- Pour une carte non accomplie : la notification "Veux-tu le retenter ?" -->
+      <div id="zone-retenter" class="notification-retenter" hidden>
+        <p class="notification-titre">🔔 Ce challenge n'a pas été accompli.<br>Veux-tu le retenter ?</p>
+        <button type="button" id="bouton-retenter" class="bouton">🔁 Retenter</button>
         <div id="choix-retenter" hidden>
           <label class="champ-date">
             Je recommence le
             <input type="date" id="date-retenter">
           </label>
           <p id="dates-retenter" class="aide"></p>
-          <button type="button" id="confirmer-retenter" class="bouton">C'est reparti !</button>
+          <button type="button" id="confirmer-retenter" class="bouton">Commencer</button>
         </div>
         <p id="message-retenter" class="aide"></p>
       </div>
@@ -214,7 +248,7 @@
 
       <!-- Les essais précédents (si le challenge a été retenté) -->
       <div id="zone-tentatives" hidden>
-        <h3 class="sous-titre-petit">Mes tentatives précédentes</h3>
+        <h3 class="sous-titre-petit">Mes essais précédents avec cette carte</h3>
         <div id="liste-tentatives"></div>
       </div>
 

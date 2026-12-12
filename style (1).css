@@ -1,0 +1,562 @@
+/* ===== 1. LES COULEURS DE PROFASAR =====
+   On les déclare une seule fois ici, puis on les réutilise partout.
+   Si tu veux changer le jaune, tu ne le changes qu'à cet endroit ! */
+:root {
+  --jaune: #FCCE01;
+  --creme: #FFF3E0;
+  --noir:  #000000;
+}
+
+/* ===== 2. LA BASE ===== */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; } /* un élément caché reste caché, quel que soit son style */
+
+body {
+  margin: 0;
+  overflow-x: hidden;   /* rien ne doit dépasser sur les côtés */
+  background: var(--creme);
+  color: var(--noir);
+  font-family: 'Quicksand', sans-serif;
+  font-weight: 700;
+}
+
+/* ===== 3. LES ÉCRANS =====
+   Tous les écrans sont cachés... sauf celui qui a la classe "actif". */
+.ecran {
+  display: none;
+  min-height: 100vh;
+  padding: 32px 16px 100px;   /* 100px en bas pour laisser la place au menu */
+  text-align: center;
+}
+.ecran.actif { display: block; }
+
+.ecran-jaune { background: var(--jaune); }
+
+/* ===== 4. L'ACCUEIL ===== */
+.nom-jeu  { font-size: 2.5rem; margin: 24px 0 8px; }
+.logo-grand { width: 180px; }
+
+.regles {
+  font-size: 1.8rem;
+  text-align: left;
+  display: inline-block;
+  margin: 24px 0;
+}
+
+.titre-ecran { font-size: 2.8rem; margin: 16px 0; }
+.bientot { font-weight: 500; opacity: 0.6; }
+
+/* ===== 5. LES BOUTONS ===== */
+.bouton {
+  font: inherit;
+  font-size: 1.2rem;
+  background: var(--noir);
+  color: var(--jaune);
+  border: none;
+  padding: 14px 32px;
+  cursor: pointer;
+}
+
+/* ===== 6. LA BARRE DE NAVIGATION ===== */
+.navigation {
+  position: fixed;          /* reste collée en bas même quand on défile */
+  bottom: 0; left: 0; right: 0;
+  display: flex;
+  background: var(--noir);
+}
+.navigation button {
+  flex: 1;                  /* les 4 boutons se partagent la largeur */
+  font: inherit;
+  font-size: 0.9rem;
+  background: none;
+  border: none;
+  color: var(--creme);
+  padding: 16px 4px;
+  cursor: pointer;
+}
+.navigation button.actif { color: var(--jaune); }
+body.sans-navigation .navigation { display: none; } /* cachée sur l'écran d'accueil */
+
+/* ===== 7. LES CARTES (noires, texte jaune, comme ta maquette) ===== */
+.sous-titre { font-size: 1.3rem; margin: 32px 0 16px; }
+
+.grille-cartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); /* autant de colonnes que la largeur permet */
+  gap: 12px;
+}
+
+.carte {
+  aspect-ratio: 1;            /* toujours carrée */
+  background: var(--noir);
+  color: var(--jaune);
+  font-family: 'Fjalla One', sans-serif;
+  font-weight: 400;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  display: flex;              /* ces 3 lignes centrent le texte */
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+/* ===== 8. ÉTAPE 2 : FORMULAIRE, PAQUET, RÉGLAGE ===== */
+.aide { font-weight: 500; font-size: 0.9rem; opacity: 0.7; margin: 0 0 12px; }
+
+.formulaire { display: flex; flex-direction: column; gap: 10px; max-width: 420px; margin: 0 auto; }
+.formulaire textarea {
+  font: inherit; font-weight: 500;
+  padding: 12px;
+  border: 3px solid var(--noir);
+  background: #fff;
+  resize: vertical;
+}
+
+.bouton-discret {
+  font: inherit;
+  background: none;
+  border: 2px solid var(--noir);
+  padding: 8px 16px;
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+
+/* Une carte du paquet : le texte en haut, les boutons en bas */
+.carte { position: relative; flex-direction: column; text-align: center; }
+.actions-carte {
+  position: absolute; bottom: 6px; right: 6px;
+  display: flex; gap: 4px;
+}
+.actions-carte button {
+  background: none; border: none; font-size: 1.1rem;
+  cursor: pointer; padding: 4px;
+}
+
+/* Les objectifs proposés sont cliquables */
+.carte.cliquable { cursor: pointer; }
+.carte.selectionnee { opacity: 0.35; }   /* sélectionnée, en attente du bouton "Ajouter" : grisée */
+
+/* Le bouton "Ajouter" reste visible en bas de l'écran pendant qu'on fait défiler les cartes */
+.bouton-flottant {
+  position: sticky;
+  bottom: 72px;             /* juste au-dessus de la barre de navigation */
+  display: block;
+  margin: 16px auto 0;
+  background: var(--jaune);  /* jaune pour bien se détacher des cartes noires */
+  color: var(--noir);
+  border: 3px solid var(--noir);
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  z-index: 5;
+}
+
+.carte.en-modification { outline: 4px solid var(--jaune); outline-offset: 3px; }
+
+.reglage {
+  display: flex; gap: 10px; align-items: center;
+  text-align: left; max-width: 420px; margin: 0 auto 8px;
+}
+.reglage input { width: 22px; height: 22px; accent-color: var(--noir); flex-shrink: 0; }
+
+/* ===== 9. ÉTAPE 3 : PLUSIEURS PAQUETS ===== */
+.choix-paquet, .filtres {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  justify-content: center; margin-bottom: 12px;
+}
+.puce {
+  font: inherit; font-size: 0.95rem;
+  background: none; color: var(--noir);
+  border: 2px solid var(--noir);
+  border-radius: 999px;          /* bords tout ronds */
+  padding: 6px 14px; cursor: pointer;
+}
+.puce.actif { background: var(--noir); color: var(--jaune); }
+.puce.ajout { border-style: dashed; }
+
+.gestion-paquet { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
+.gestion-paquet .bouton-discret { font-size: 0.85rem; padding: 6px 12px; }
+
+/* Carte mise de côté : grisée avec une étiquette */
+.carte.de-cote { opacity: 0.45; }
+.etiquette {
+  position: absolute; top: 6px; left: 6px;
+  background: var(--jaune); color: var(--noir);
+  font-family: 'Quicksand', sans-serif; font-weight: 700;
+  font-size: 0.7rem; padding: 2px 6px;
+}
+
+/* ===== 10. ÉTAPE 3 : LE TIRAGE ===== */
+/* Le dos d'une carte : carré jaune avec ton logo, comme ta maquette */
+.dos-carte {
+  position: absolute; inset: 0;
+  background: var(--jaune);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+.dos-carte span { font-size: 0.75em; align-self: flex-end; margin-right: 12%; }
+.dos-carte img  { width: 60%; }
+
+/* La carte tirée apparaît en se retournant */
+.carte.grande { max-width: 280px; margin: 24px auto; font-size: 1.35rem; }
+.carte.retournee { animation: retourner 0.5s ease-out; }
+@keyframes retourner { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
+
+.champ-date { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 8px 0; }
+.champ-date input { font: inherit; padding: 8px 12px; border: 2px solid var(--noir); background: #fff; }
+
+button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* ===== 11. ÉTAPE 3 : LES CHALLENGES EN COURS ===== */
+.challenge { margin: 0 auto 48px; max-width: 420px; }
+.challenge .carte.grande { margin: 12px auto; max-width: 210px; font-size: 1.15rem; }
+.challenge-infos { font-size: 0.85rem; font-weight: 500; margin: 0; }
+.challenge-statut { margin: 8px 0; }
+
+/* Les 6 cases des jours */
+.jours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.jour {
+  font: inherit; font-size: 0.75rem;
+  display: flex; flex-direction: column; align-items: center;
+  background: #fff; color: var(--noir);
+  border: 2px solid var(--noir);
+  padding: 6px 0; cursor: pointer;
+}
+.jour strong { font-size: 1.1rem; }
+.jour.coche { background: var(--noir); color: var(--jaune); }
+.jour.aujourdhui { box-shadow: 0 0 0 3px var(--jaune); }
+
+/* ===== 12. L'ÉVENTAIL DE CARTES ===== */
+.message-tirage { font-weight: 500; margin: 20px 0 0; }
+
+.eventail {
+  position: relative;
+  height: 250px;
+  margin-top: 8px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+/* Chaque carte de l'éventail tourne autour d'un point situé SOUS elle :
+   c'est ce qui dessine l'arc de cercle. --angle est donné par app.js. */
+.carte-eventail {
+  position: absolute;
+  width: 96px; height: 96px;
+  left: calc(50% - 48px);
+  top: 50px;
+  padding: 0; border: none; background: none;
+  font: inherit; font-size: 0.8rem;
+  cursor: pointer;
+  transform-origin: 50% 200%;
+  transform: rotate(var(--angle));
+  transition: transform 0.2s;
+  animation: deployer 0.6s ease-out backwards;  /* l'éventail s'ouvre à l'arrivée */
+}
+.carte-eventail:hover,
+.carte-eventail:focus-visible { transform: rotate(var(--angle)) translateY(-18px); outline: none; }
+@keyframes deployer { from { transform: rotate(0deg); } }
+
+/* ===== 13. LES FENÊTRES PAR-DESSUS L'ÉCRAN ===== */
+.fenetre {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(0, 0, 0, 0.75);
+}
+.fenetre[hidden] { display: none; }
+
+/* La carte qui vole de l'éventail jusqu'au centre de l'écran */
+.carte-volante {
+  position: fixed;
+  perspective: 900px;              /* donne de la profondeur au retournement */
+  transition: left 0.6s ease-in-out, top 0.6s ease-in-out,
+              width 0.6s ease-in-out, height 0.6s ease-in-out, transform 0.6s ease-in-out;
+}
+.carte-3d {
+  position: relative; width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.7s ease-in-out;
+}
+.carte-3d.retournee { transform: rotateY(180deg); }
+
+/* Les deux faces : on ne voit jamais l'arrière d'une face */
+.face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.face-dos { font-size: 1.2rem; }
+.face-devant { transform: rotateY(180deg); font-size: 1.3rem; aspect-ratio: auto; }
+
+.suite-tirage {
+  position: absolute; left: 16px; right: 16px; top: 340px;
+  text-align: center; color: var(--creme);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.4s;
+}
+.suite-tirage.visible { opacity: 1; pointer-events: auto; }
+.suite-tirage .champ-date input { color: var(--noir); }
+.bouton-jaune { background: var(--jaune); color: var(--noir); }
+.bouton-clair { color: var(--creme); border-color: var(--creme); margin-top: 12px; }
+
+/* La boîte de confirmation */
+.fenetre-centree { display: flex; align-items: center; justify-content: center; padding: 16px; }
+.boite { background: var(--creme); padding: 24px; max-width: 360px; width: 100%; text-align: center; }
+.question { font-size: 1.2rem; margin: 0 0 8px; }
+.boutons-confirmation { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
+.boutons-confirmation .bouton-discret { margin: 0; }
+
+.challenge .bouton-discret { margin-top: 16px; font-size: 0.85rem; }
+
+/* ===== 14. ÉTAPE 4 : CONSEILS ===== */
+.bouton-info {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: var(--noir); color: var(--jaune);
+  font: 700 1.2rem 'Quicksand', sans-serif;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+/* Une fenêtre dont le contenu peut défiler (pour les textes longs) */
+.fenetre-defilante { overflow-y: auto; padding: 24px 16px; }
+.boite-large { max-width: 460px; margin: 0 auto; text-align: left; }
+.boite-large > .bouton { display: block; margin: 20px auto 0; }
+
+.conseils { padding-left: 20px; font-weight: 500; line-height: 1.45; }
+.conseils li { margin-bottom: 12px; }
+.conseils strong { font-weight: 700; }
+
+/* ===== 15. ÉTAPE 4 : NOTES ===== */
+.sous-titre-petit { font-size: 1.05rem; margin: 24px 0 8px; }
+
+.zone-note {
+  width: 100%;
+  font: 500 0.95rem 'Quicksand', sans-serif;
+  padding: 10px;
+  border: 2px solid var(--noir);
+  background: #fff;
+  resize: vertical;
+}
+.zone-note:disabled { background: transparent; border-style: dashed; opacity: 0.5; }
+
+.note-jour { margin-bottom: 12px; }
+.note-entete { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 0.9rem; }
+.coche-mini {
+  width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--noir); font-size: 0.8rem;
+}
+.coche-mini.coche { background: var(--noir); color: var(--jaune); }
+
+.boite-large .carte.grande { max-width: 200px; font-size: 1.1rem; }
+.statut { text-align: center; font-size: 1.1rem; }
+
+.actions-challenge { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.actions-challenge .bouton-discret { margin: 12px 0 0; }
+
+/* ===== 16. ÉTAPE 4 : HISTORIQUE ===== */
+.bilan { font-size: 1.1rem; }
+.element-historique { cursor: pointer; }
+.date-historique { font-size: 0.75rem; font-weight: 500; margin: 6px 0 0; }
+
+/* La petite pastille réussi / raté sur la carte */
+.pastille {
+  position: absolute; top: 8px; left: 8px;
+  font: 700 0.75rem 'Quicksand', sans-serif;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.pastille.reussi { background: var(--jaune); color: var(--noir); }
+.pastille.rate   { background: var(--creme); color: var(--noir); }
+
+/* ===== 17. RETENTER UN CHALLENGE ===== */
+.zone-retenter { text-align: center; margin: 8px 0 16px; }
+.tentative { border-left: 3px solid var(--noir); padding-left: 10px; margin-bottom: 14px; }
+.tentative-titre { font-size: 0.85rem; margin: 0 0 4px; }
+.tentative-note { font-size: 0.85rem; font-weight: 500; margin: 2px 0; }
+
+
+/* ===== ÉCRAN "CRÉE" : LES PAQUETS EN PILES ===== */
+/* Un paquet = une pile : 2 cartes décalées derrière + un dos de carte jaune devant.
+   C'est ce qui le distingue d'une simple carte (noire, à plat). */
+.grille-paquets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 28px 20px;
+  padding: 8px 10px 0 0;    /* de la place pour les cartes décalées */
+}
+.pile { position: relative; aspect-ratio: 3 / 4; cursor: pointer; }
+.pile > div { position: absolute; inset: 0; border: 3px solid var(--noir); }
+.pile-dessous { background: var(--noir); transform: translate(10px, -10px) rotate(4deg); }
+.pile-milieu  { background: var(--jaune); transform: translate(5px, -5px) rotate(2deg); }
+.pile-dessus {
+  background: var(--jaune);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 10px; text-align: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+}
+.pile-dessus img { width: 55%; }
+.pile-nom { font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 1.1rem; line-height: 1.2; word-break: break-word; }
+.pile-nombre { font-size: 0.8rem; font-weight: 500; }
+.pile:active .pile-dessus { transform: translateY(2px); }
+
+/* La pile "+" : en pointillés, pour dire "il n'y a encore rien ici" */
+.pile-ajout > div { border-style: dashed; background: var(--creme); box-shadow: none; }
+.pile-ajout .pile-dessous, .pile-ajout .pile-milieu { opacity: 0.6; }
+.plus { font-size: 3.2rem; line-height: 1; font-weight: 700; }
+
+/* Le bouton "⋯" en haut à droite d'un paquet, et son menu */
+.bouton-menu-paquet {
+  position: absolute; top: 2px; right: 2px;
+  background: none; border: none;
+  font-size: 1.6rem; line-height: 1; font-weight: 700;
+  padding: 4px 8px; cursor: pointer;
+}
+.menu-paquet {
+  position: absolute; z-index: 20;
+  background: #fff; border: 3px solid var(--noir);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  display: flex; flex-direction: column; min-width: 160px;
+}
+.menu-paquet button {
+  font: inherit; text-align: left;
+  background: none; border: none; padding: 12px 16px; cursor: pointer;
+}
+.menu-paquet button + button { border-top: 1px solid rgba(0, 0, 0, 0.15); }
+.menu-paquet #menu-supprimer { color: #b00020; }
+
+/* Le paquet ouvert */
+.bouton-retour {
+  font: inherit; font-weight: 600;
+  background: none; border: none; padding: 4px 0; cursor: pointer;
+  display: block; margin-bottom: 4px;
+}
+.titre-paquet { font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 1.8rem; margin: 0 0 14px; }
+
+.barre-recherche {
+  width: 100%;
+  font: inherit; font-weight: 500; font-size: 0.9rem;
+  padding: 14px 12px;
+  border: 3px solid var(--noir);
+  background: #fff;
+  margin-bottom: 16px;
+}
+#resultats-recherche:not(:empty) { margin-bottom: 8px; }
+
+/* "Crée ton premier challenge" au centre de la page vide */
+.premier-challenge {
+  font: inherit; font-weight: 600; font-size: 1.2rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 45vh;
+  background: none; border: 3px dashed var(--noir); cursor: pointer;
+  margin-top: 8px;
+}
+
+/* La carte "+" à la fin d'un paquet qui a déjà des cartes */
+.carte.carte-ajout { background: none; color: var(--noir); border: 3px dashed var(--noir); font-size: 3rem; }
+
+#formulaire-carte { margin: 8px auto 20px; }
+
+
+/* ===== ÉCRAN PROFIL ===== */
+/* La fiche du joueur : avatar rond, pseudo, date, 3 chiffres */
+.fiche-joueur {
+  background: var(--jaune);
+  border: 3px solid var(--noir);
+  padding: 20px 16px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.avatar {
+  width: 84px; height: 84px;
+  margin: 0 auto 10px;
+  border-radius: 50%;            /* un carré avec des coins très arrondis = un rond */
+  background: var(--noir);
+  color: var(--jaune);
+  font-family: 'Fjalla One', sans-serif;
+  font-size: 2.6rem;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.avatar img { width: 70%; }
+.avatar.sans-pseudo { background: var(--creme); border: 3px solid var(--noir); }
+.champ-pseudo {
+  font: inherit; font-weight: 700; font-size: 1.3rem;
+  text-align: center;
+  width: 100%; max-width: 280px;
+  background: transparent;
+  border: none; border-bottom: 2px dashed var(--noir);  /* on devine qu'on peut écrire dessus */
+  padding: 4px;
+  margin-bottom: 16px;
+}
+.champ-pseudo::placeholder { color: rgba(0, 0, 0, 0.45); }
+.stats { display: flex; justify-content: space-around; gap: 8px; }
+.stats div { display: flex; flex-direction: column; align-items: center; }
+.stats strong { font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 2rem; line-height: 1; }
+.stats span { font-size: 0.8rem; font-weight: 500; }
+
+.pastille.en-cours { background: #fff; color: var(--noir); }
+
+/* La notification "Veux-tu le retenter ?" dans la fiche d'une carte non accomplie */
+.notification-retenter {
+  background: var(--jaune);
+  border: 3px solid var(--noir);
+  padding: 16px;
+  margin: 12px 0 16px;
+  text-align: center;
+}
+.notification-titre { font-weight: 700; margin: 0 0 12px; }
+.notification-retenter .aide { margin: 8px 0 0; }
+
+/* Le calendrier du profil */
+.calendrier {
+  max-width: 420px;
+  margin: 0 auto;
+  border: 3px solid var(--noir);
+  background: #fff;
+  padding: 12px;
+}
+.calendrier-entete { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.calendrier-entete strong { font-size: 1.1rem; text-transform: capitalize; }
+.calendrier-entete button {
+  font: inherit; font-size: 1.6rem; line-height: 1;
+  background: none; border: none; padding: 4px 12px; cursor: pointer;
+}
+.calendrier-semaine, .calendrier-grille {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);  /* 7 colonnes = 7 jours de la semaine */
+  gap: 4px;
+}
+.calendrier-semaine span { font-size: 0.75rem; font-weight: 700; opacity: 0.6; }
+.calendrier-jour {
+  position: relative;
+  aspect-ratio: 1;
+  font: inherit; font-weight: 600; font-size: 0.9rem;
+  background: none; border: none; cursor: pointer;
+}
+.calendrier-jour.realise { background: var(--jaune); }          /* jour tenu */
+.calendrier-jour.aujourdhui { box-shadow: inset 0 0 0 2px var(--noir); }
+.calendrier-jour.choisi { background: var(--noir); color: var(--jaune); }
+.calendrier-jour small {                                        /* "2" = 2 challenges tenus ce jour-là */
+  position: absolute; top: 1px; right: 3px;
+  font-size: 0.6rem; font-weight: 700;
+}
+.calendrier .aide { margin: 10px 0 0; }
+.detail-jour { text-align: left; margin-top: 10px; padding-top: 10px; border-top: 2px solid var(--noir); }
+.detail-jour strong { text-transform: capitalize; }
+.detail-jour p { font-size: 0.85rem; font-weight: 500; margin: 4px 0 0; }
+
+/* La bulle du profil, en haut à gauche de chaque écran */
+.bulle-profil {
+  position: absolute;            /* posée en haut de la page (elle remonte quand on fait défiler) */
+  top: 14px; left: 14px;
+  z-index: 10;
+  width: 46px; height: 46px;
+  border-radius: 50%;
+  border: 3px solid var(--noir);
+  background: var(--noir);
+  color: var(--jaune);
+  font-family: 'Fjalla One', sans-serif;
+  font-size: 1.4rem;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0; overflow: hidden; cursor: pointer;
+}
+.bulle-profil img { width: 75%; }
+.bulle-profil.sans-pseudo { background: var(--creme); }
+.bulle-profil.actif { box-shadow: 0 0 0 3px var(--jaune); }   /* on est sur le profil */
+body.sans-navigation .bulle-profil { display: none; }          /* pas de bulle sur l'accueil */
