@@ -40,7 +40,8 @@ function nouvelId() {
 // challenges = une liste de challenges lancés. Un challenge ressemble à :
 //   { id: "id17...", paquetId: "id17...", paquetNom: "Sport",
 //     texte: "Objectif 3 footing !", dateDebut: "2026-12-07",
-//     jours: [true, false, false, false, false, false] }   // les 6 cases
+//     jours: [true, false, false, false, false, false] }   // une case par jour
+//   (6 cases = 6 jours ; le joueur choisit lui-même la date de fin)
 
 let paquets = charger('profasar-paquets', null);
 
@@ -115,9 +116,70 @@ function formaterDate(texte) {
   return versDate(texte).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-// Le dernier jour d'un challenge = début + 5 jours (6 jours en tout)
+// La durée d'un challenge = son nombre de cases (une case par jour).
+// Le dernier jour = début + (nombre de cases - 1).
 function dateFin(challenge) {
-  return ajouterJours(challenge.dateDebut, 5);
+  return ajouterJours(challenge.dateDebut, challenge.jours.length - 1);
+}
+
+// --- Choisir la période : "Je commence le" + "Je termine le" ---
+const DUREE_PAR_DEFAUT = 6;   // durée proposée au départ
+const DUREE_MAX = 60;         // pour éviter un challenge de 3 ans par erreur
+
+// Nombre de jours entre deux dates, en comptant le premier ET le dernier jour
+function nombreDeJours(debut, fin) {
+  return joursEntre(debut, fin) + 1;
+}
+
+function texteDuree(n) {
+  return n + (n > 1 ? ' jours' : ' jour');
+}
+
+// Une liste de n cases vides : [false, false, ...]
+function casesVides(n) {
+  return new Array(n).fill(false);
+}
+
+// Relie un champ "début" et un champ "fin" : la fin ne peut pas être avant le début,
+// et quand on déplace le début, la durée choisie est gardée.
+function relierDates(champDebut, champFin, idTexte) {
+  function afficher() {
+    const debut = champDebut.value || aujourdhui();
+    champFin.min = debut;
+    champFin.max = ajouterJours(debut, DUREE_MAX - 1);
+    const n = nombreDeJours(debut, champFin.value);
+    document.getElementById(idTexte).textContent =
+      'Du ' + formaterDate(debut) + ' au ' + formaterDate(champFin.value) + ' (' + texteDuree(n) + ')';
+    champFin.dataset.duree = n; // on retient la durée
+  }
+  function corrigerFin() {
+    const debut = champDebut.value || aujourdhui();
+    if (!champFin.value || champFin.value < debut) champFin.value = debut;
+    if (champFin.value > ajouterJours(debut, DUREE_MAX - 1)) champFin.value = ajouterJours(debut, DUREE_MAX - 1);
+  }
+  champDebut.addEventListener('change', function () {
+    const duree = Number(champFin.dataset.duree) || DUREE_PAR_DEFAUT;
+    champFin.value = ajouterJours(champDebut.value || aujourdhui(), duree - 1);
+    corrigerFin();
+    afficher();
+  });
+  champFin.addEventListener('change', function () {
+    corrigerFin();
+    afficher();
+  });
+  // Pour remettre les champs à zéro : aujourd'hui → dans 6 jours
+  return function initialiser() {
+    champDebut.value = aujourdhui();
+    champFin.value = ajouterJours(champDebut.value, DUREE_PAR_DEFAUT - 1);
+    afficher();
+  };
+}
+
+// Le nombre de cases à créer, d'après les deux champs
+function dureeChoisie(champDebut, champFin) {
+  const debut = champDebut.value || aujourdhui();
+  const n = nombreDeJours(debut, champFin.value || debut);
+  return Math.min(Math.max(n, 1), DUREE_MAX);
 }
 
 function estEnCours(challenge) {
@@ -821,8 +883,7 @@ carteVolante.addEventListener('click', function () {
 
   setTimeout(function () {
     suiteTirage.style.top = indiceRetourner.style.top;
-    champDate.value = aujourdhui();
-    afficherDatesChallenge();
+    initialiserDatesTirage();
     suiteTirage.classList.add('visible');
   }, 750);
 });
@@ -835,18 +896,14 @@ function fermerTirage() {
   tirageEnCours = false;
 }
 
-function afficherDatesChallenge() {
-  const debut = champDate.value || aujourdhui();
-  document.getElementById('dates-challenge').textContent =
-    'Du ' + formaterDate(debut) + ' au ' + formaterDate(ajouterJours(debut, 5)) + ' (6 jours)';
-}
+const champDateFin = document.getElementById('date-fin');
+const initialiserDatesTirage = relierDates(champDate, champDateFin, 'dates-challenge');
 
 caseRemettre.addEventListener('change', function () {
   paquetActif().remettre = caseRemettre.checked; // chaque paquet a son propre réglage
   toutSauvegarder();
 });
 
-champDate.addEventListener('change', afficherDatesChallenge);
 
 document.getElementById('bouton-lancer').addEventListener('click', function () {
   const p = paquetActif();
@@ -856,7 +913,7 @@ document.getElementById('bouton-lancer').addEventListener('click', function () {
     paquetNom: p.nom,
     texte: carteTiree.texte,
     dateDebut: champDate.value || aujourdhui(),
-    jours: [false, false, false, false, false, false]
+    jours: casesVides(dureeChoisie(champDate, champDateFin)) // une case par jour choisi
   });
 
   // Le réglage du paquet : si décoché, la carte est mise de côté
@@ -970,13 +1027,15 @@ function afficherChallenges() {
       statut.textContent = ecart === 1 ? 'Commence demain' : 'Commence dans ' + ecart + ' jours';
     } else {
       const reussis = ch.jours.filter(Boolean).length; // compte les cases cochées
-      statut.textContent = 'Jour ' + (1 - ecart) + ' sur 6 · ' + reussis + '/6 réussi' + (reussis > 1 ? 's' : '');
+      statut.textContent = 'Jour ' + (1 - ecart) + ' sur ' + ch.jours.length + ' · ' + reussis + '/' + ch.jours.length + ' réussi' + (reussis > 1 ? 's' : '');
     }
     bloc.appendChild(statut);
 
-    // Les 6 cases
+    // Les cases (une par jour)
     const jours = document.createElement('div');
     jours.className = 'jours';
+    // 6 cases par ligne au maximum (7 si le challenge dure 7 jours ou plus : une semaine par ligne)
+    jours.style.gridTemplateColumns = 'repeat(' + (ch.jours.length >= 7 ? 7 : 6) + ', 1fr)';
     ch.jours.forEach(function (coche, i) {
       const date = ajouterJours(ch.dateDebut, i);
       const bouton = document.createElement('button');
@@ -1020,14 +1079,14 @@ function estTermine(challenge) {
   return challenge.annule || dateFin(challenge) < aujourdhui();
 }
 
-// Réussi = les 6 jours tenus (6 cases cochées), sans abandon
+// Réussi = tous les jours tenus (toutes les cases cochées), sans abandon
 function estReussi(challenge) {
   return !challenge.annule && challenge.jours.every(Boolean);
 }
 
-// Les notes : une par jour (6) + un bilan. Les anciens challenges n'en ont pas encore.
+// Les notes : une par jour + un bilan. Les anciens challenges n'en ont pas encore.
 function preparerNotes(challenge) {
-  if (!challenge.notes) challenge.notes = ['', '', '', '', '', ''];
+  if (!challenge.notes) challenge.notes = challenge.jours.map(function () { return ''; });
   if (challenge.bilan === undefined) challenge.bilan = '';
 }
 
@@ -1069,8 +1128,9 @@ function texteEssai(ch) {
 
 function texteStatut(ch) {
   if (ch.annule) return '✗ Non accompli · abandonné le ' + formaterDate(ch.dateAnnulation || ch.dateDebut);
-  if (!estTermine(ch)) return 'En cours · ' + ch.jours.filter(Boolean).length + '/6 jours tenus';
-  return estReussi(ch) ? '✓ Accompli · 6 jours sur 6 !' : '✗ Non accompli · ' + ch.jours.filter(Boolean).length + '/6 jours tenus';
+  const tenus = ch.jours.filter(Boolean).length + '/' + ch.jours.length;
+  if (!estTermine(ch)) return 'En cours · ' + tenus + ' jours tenus';
+  return estReussi(ch) ? '✓ Accompli · ' + ch.jours.length + ' jours sur ' + ch.jours.length + ' !' : '✗ Non accompli · ' + tenus + ' jours tenus';
 }
 
 function ouvrirDetail(ch) {
@@ -1409,16 +1469,11 @@ function afficherRetenter(ch) {
 document.getElementById('bouton-retenter').addEventListener('click', function () {
   document.getElementById('bouton-retenter').hidden = true;
   document.getElementById('choix-retenter').hidden = false;
-  champDateRetenter.value = aujourdhui();
-  afficherDatesRetenter();
+  initialiserDatesRetenter();
 });
 
-function afficherDatesRetenter() {
-  const debut = champDateRetenter.value || aujourdhui();
-  document.getElementById('dates-retenter').textContent =
-    'Du ' + formaterDate(debut) + ' au ' + formaterDate(ajouterJours(debut, 5)) + ' (6 jours)';
-}
-champDateRetenter.addEventListener('change', afficherDatesRetenter);
+const champFinRetenter = document.getElementById('date-fin-retenter');
+const initialiserDatesRetenter = relierDates(champDateRetenter, champFinRetenter, 'dates-retenter');
 
 document.getElementById('confirmer-retenter').addEventListener('click', function () {
   const ch = challengeOuvert;
@@ -1437,8 +1492,8 @@ document.getElementById('confirmer-retenter').addEventListener('click', function
 
   // 2. On repart à zéro avec la nouvelle date : le challenge quitte la catégorie "Raté"
   ch.dateDebut = champDateRetenter.value || aujourdhui();
-  ch.jours = [false, false, false, false, false, false];
-  ch.notes = ['', '', '', '', '', ''];
+  ch.jours = casesVides(dureeChoisie(champDateRetenter, champFinRetenter));
+  ch.notes = ch.jours.map(function () { return ''; });
   ch.bilan = '';
   ch.annule = false;
   delete ch.dateAnnulation;
@@ -1456,7 +1511,7 @@ function fabriquerBlocEssai(e, numero) {
   const bloc = document.createElement('div');
   bloc.className = 'tentative';
 
-  let resultat = t.jours.filter(Boolean).length + '/6';
+  let resultat = t.jours.filter(Boolean).length + '/' + t.jours.length;
   if (t.annule) resultat += ' · abandonné';
   else if (t.jours.every(Boolean)) resultat += ' · accompli ✓';
   else if (e.challenge && estEnCours(t)) resultat += ' · en cours';
@@ -1464,7 +1519,7 @@ function fabriquerBlocEssai(e, numero) {
   const titre = document.createElement('p');
   titre.className = 'tentative-titre';
   titre.textContent = 'Essai ' + numero + ' · du ' + formaterDate(t.dateDebut) + ' au '
-    + formaterDate(ajouterJours(t.dateDebut, 5)) + ' · ' + resultat;
+    + formaterDate(dateFin(t)) + ' · ' + resultat;
   bloc.appendChild(titre);
 
   let aDesNotes = false;

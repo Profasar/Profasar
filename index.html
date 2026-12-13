@@ -69,7 +69,7 @@
       <!-- Le formulaire pour écrire (ou modifier) un challenge : caché tant qu'on n'en a pas besoin -->
       <form id="formulaire-carte" class="formulaire" hidden>
         <textarea id="texte-carte" maxlength="150" rows="3"
-                  placeholder="Écris ton objectif pour 6 jours…" required></textarea>
+                  placeholder="Écris ton objectif…" required></textarea>
         <button type="submit" id="bouton-valider" class="bouton">Ajouter au paquet</button>
         <button type="button" id="bouton-annuler" class="bouton-discret">Annuler</button>
       </form>
@@ -182,6 +182,10 @@
         Je commence le
         <input type="date" id="date-debut">
       </label>
+      <label class="champ-date">
+        Je termine le
+        <input type="date" id="date-fin">
+      </label>
       <p id="dates-challenge"></p>
       <!-- Le réglage du paquet : il n'apparaît qu'une fois la carte retournée -->
       <label class="reglage">
@@ -222,14 +226,14 @@
   <div id="fenetre-conseils" class="fenetre fenetre-defilante" hidden>
     <div class="boite boite-large">
       <h3 class="question">Bien construire ton challenge</h3>
-      <p class="aide">Un challenge est réussi seulement si tu tiens les 6 jours. Il doit donc être très clair !</p>
+      <p class="aide">Un challenge est réussi seulement si tu tiens tous les jours. Il doit donc être très clair !</p>
       <ol class="conseils">
         <li><strong>Précis</strong> : on sait exactement quoi faire.<br>
           <em>« Faire du sport »</em> → <em>« 20 minutes de marche chaque jour »</em></li>
         <li><strong>Vérifiable chaque soir</strong> : à la fin de la journée, tu peux répondre oui ou non sans hésiter.</li>
         <li><strong>Chiffré</strong> quand c'est possible : une durée, un nombre, une heure.<br>
           <em>« Plus de téléphone après 22h00 »</em></li>
-        <li><strong>Tenable 6 jours</strong> : ambitieux, mais réaliste un jour de fatigue.</li>
+        <li><strong>Tenable jusqu'au bout</strong> : ambitieux, mais réaliste un jour de fatigue.</li>
         <li><strong>Précise les exceptions</strong> s'il y en a.<br>
           <em>« Un seul café par jour. Et lâche-toi le dimanche ! »</em></li>
         <li><strong>Motivant</strong> : un défi, une touche d'humour…<br>
@@ -281,6 +285,10 @@
           <label class="champ-date">
             Je recommence le
             <input type="date" id="date-retenter">
+          </label>
+          <label class="champ-date">
+            Je termine le
+            <input type="date" id="date-fin-retenter">
           </label>
           <p id="dates-retenter" class="aide"></p>
           <button type="button" id="confirmer-retenter" class="bouton">Commencer</button>
