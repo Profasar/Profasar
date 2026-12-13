@@ -919,7 +919,7 @@ document.getElementById('confirmation-non').addEventListener('click', function (
 function demanderAnnulation(challenge) {
   demanderConfirmation(
     'Veux-tu vraiment annuler ton challenge ?',
-    '« ' + challenge.texte + ' » ira dans ton profil comme non accompli, et tu pourras tirer une nouvelle carte dans ce paquet.',
+    'Il sera considéré comme non accompli.',
     function () {
       // On ne l'efface pas : il est marqué "annulé" (utile pour l'historique, étape 4)
       challenge.annule = true;
