@@ -222,11 +222,24 @@
     </div>
   </div>
 
+  <!-- FENÊTRE "TERMINER LE CHALLENGE" : c'est le joueur qui dit s'il a réussi -->
+  <div id="fenetre-terminer" class="fenetre fenetre-centree" hidden>
+    <div class="boite">
+      <p class="question">As-tu réussi ton challenge ?</p>
+      <p id="detail-terminer" class="aide"></p>
+      <div class="boutons-terminer">
+        <button type="button" id="terminer-reussi" class="bouton">✓ Oui, réussi !</button>
+        <button type="button" id="terminer-rate" class="bouton-discret">✗ Non, pas réussi</button>
+        <button type="button" id="terminer-annuler" class="bouton-discret">Pas encore</button>
+      </div>
+    </div>
+  </div>
+
   <!-- FENÊTRE DES CONSEILS (le bouton "i" de l'écran Crée) -->
   <div id="fenetre-conseils" class="fenetre fenetre-defilante" hidden>
     <div class="boite boite-large">
       <h3 class="question">Bien construire ton challenge</h3>
-      <p class="aide">Un challenge est réussi seulement si tu tiens tous les jours. Il doit donc être très clair !</p>
+      <p class="aide">À la fin, c'est toi qui décides si tu as réussi ton challenge. Il doit donc être très clair !</p>
       <ol class="conseils">
         <li><strong>Précis</strong> : on sait exactement quoi faire.<br>
           <em>« Faire du sport »</em> → <em>« 20 minutes de marche chaque jour »</em></li>

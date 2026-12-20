@@ -298,6 +298,9 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
 .question { font-size: 1.2rem; margin: 0 0 8px; }
 .boutons-confirmation { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
 .boutons-confirmation .bouton-discret { margin: 0; }
+.boutons-terminer { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 16px; }
+.boutons-terminer .bouton, .boutons-terminer .bouton-discret { margin: 0; min-width: 210px; }
+#terminer-annuler { border: none; text-decoration: underline; }
 
 .challenge .bouton-discret { margin-top: 16px; font-size: 0.85rem; }
 

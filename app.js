@@ -68,6 +68,7 @@ challenges.forEach(function (ch) {
   if (ch.cloture === undefined && !ch.annule && ch.jours.every(Boolean)
       && ajouterJours(ch.dateDebut, ch.jours.length - 1) < aujourdhui()) {
     ch.cloture = true;
+    ch.reussi = true;
   }
 });
 
@@ -988,25 +989,37 @@ document.getElementById('confirmation-non').addEventListener('click', function (
   actionSiOui = null;
 });
 
-// "Terminer le challenge" : le joueur décide que c'est fini.
-// Le résultat dépend des cases : toutes cochées = accompli, sinon non accompli.
+// "Terminer le challenge" : le joueur décide que c'est fini,
+// ET c'est lui qui dit s'il a réussi. Les cases cochées servent seulement à motiver.
+const fenetreTerminer = document.getElementById('fenetre-terminer');
+let challengeATerminer = null;
+
 function demanderCloture(challenge) {
+  challengeATerminer = challenge;
   const coches = challenge.jours.filter(Boolean).length;
-  const total = challenge.jours.length;
-  const detail = coches === total
-    ? 'Tous les jours sont cochés : il sera accompli ✓'
-    : coches + '/' + total + ' jours cochés : il sera considéré comme non accompli.';
-  demanderConfirmation(
-    'Terminer ce challenge ?',
-    detail + ' Tu ne pourras plus cocher de cases.',
-    function () {
-      challenge.cloture = true;
-      challenge.dateCloture = aujourdhui();
-      toutSauvegarder();
-      toutAfficher(); // le paquet se débloque : on peut tirer une nouvelle carte
-    }
-  );
+  document.getElementById('detail-terminer').textContent =
+    'Tu as coché ' + coches + '/' + challenge.jours.length + ' jours, mais c’est toi qui décides. '
+    + 'Ensuite, tu ne pourras plus cocher de cases.';
+  fenetreTerminer.hidden = false;
 }
+
+function terminerChallenge(reussi) {
+  const ch = challengeATerminer;
+  fenetreTerminer.hidden = true;
+  challengeATerminer = null;
+  ch.cloture = true;
+  ch.reussi = reussi;          // true = réussi, false = pas réussi
+  ch.dateCloture = aujourdhui();
+  toutSauvegarder();
+  toutAfficher(); // le paquet se débloque : on peut tirer une nouvelle carte
+}
+
+document.getElementById('terminer-reussi').addEventListener('click', function () { terminerChallenge(true); });
+document.getElementById('terminer-rate').addEventListener('click', function () { terminerChallenge(false); });
+document.getElementById('terminer-annuler').addEventListener('click', function () {
+  fenetreTerminer.hidden = true;   // "Pas encore" : on ne change rien
+  challengeATerminer = null;
+});
 
 function demanderAnnulation(challenge) {
   demanderConfirmation(
@@ -1106,8 +1119,8 @@ function afficherChallenges() {
       fabriquerBouton('📝 Mes notes', 'bouton-discret', function () { ouvrirDetail(ch); }),
       fabriquerBouton('Annuler ce challenge', 'bouton-discret', function () { demanderAnnulation(ch); })
     );
-    // Dès le dernier jour, le joueur peut terminer son challenge lui-même
-    if (dateFin(ch) <= aujourdhui()) {
+    // Dès que le challenge a commencé, le joueur peut le terminer lui-même
+    if (ch.dateDebut <= aujourdhui()) {
       bloc.appendChild(fabriquerBouton('🏁 Terminer le challenge', 'bouton bouton-terminer', function () { demanderCloture(ch); }));
     }
     bloc.appendChild(actionsChallenge);
@@ -1126,9 +1139,11 @@ function estTermine(challenge) {
   return !!(challenge.annule || challenge.cloture);
 }
 
-// Réussi = tous les jours tenus (toutes les cases cochées), sans abandon
+// Réussi = le joueur a dit "Oui, réussi !" en terminant son challenge
 function estReussi(challenge) {
-  return !challenge.annule && challenge.jours.every(Boolean);
+  if (challenge.annule) return false;
+  if (challenge.reussi !== undefined) return challenge.reussi;
+  return challenge.jours.every(Boolean); // très anciens challenges : on regarde les cases
 }
 
 // Les notes : une par jour + un bilan. Les anciens challenges n'en ont pas encore.
@@ -1178,7 +1193,7 @@ function texteStatut(ch) {
   const tenus = ch.jours.filter(Boolean).length + '/' + ch.jours.length;
   if (delaiEcoule(ch)) return 'Délai écoulé, à terminer · ' + tenus + ' jours tenus';
   if (!estTermine(ch)) return 'En cours · ' + tenus + ' jours tenus';
-  return estReussi(ch) ? '✓ Accompli · ' + ch.jours.length + ' jours sur ' + ch.jours.length + ' !' : '✗ Non accompli · ' + tenus + ' jours tenus';
+  return (estReussi(ch) ? '✓ Accompli · ' : '✗ Non accompli · ') + tenus + ' jours cochés';
 }
 
 function ouvrirDetail(ch) {
@@ -1536,7 +1551,8 @@ document.getElementById('confirmer-retenter').addEventListener('click', function
     bilan: ch.bilan,
     annule: !!ch.annule,
     dateAnnulation: ch.dateAnnulation,
-    cloture: true
+    cloture: true,
+    reussi: false
   });
 
   // 2. On repart à zéro avec la nouvelle date : le challenge quitte la catégorie "Raté"
@@ -1548,6 +1564,7 @@ document.getElementById('confirmer-retenter').addEventListener('click', function
   delete ch.dateAnnulation;
   delete ch.cloture;
   delete ch.dateCloture;
+  delete ch.reussi;
 
   toutSauvegarder();
   fenetreDetail.hidden = true;
@@ -1565,7 +1582,8 @@ function fabriquerBlocEssai(e, numero) {
   let resultat = t.jours.filter(Boolean).length + '/' + t.jours.length;
   if (t.annule) resultat += ' · abandonné';
   else if (e.challenge && estEnCours(t)) resultat += ' · en cours';
-  else if (t.jours.every(Boolean)) resultat += ' · accompli ✓';
+  else if (estReussi(t)) resultat += ' · accompli ✓';
+  else resultat += ' · non accompli';
 
   const titre = document.createElement('p');
   titre.className = 'tentative-titre';
@@ -1625,7 +1643,8 @@ const boutonsDeFermeture = {
   'fenetre-detail':       'fermer-detail',
   'fenetre-conseils':     'fermer-conseils',
   'fenetre-confirmation': 'confirmation-non',
-  'fenetre-saisie':       'saisie-annuler'
+  'fenetre-saisie':       'saisie-annuler',
+  'fenetre-terminer':     'terminer-annuler'
 };
 
 Object.keys(boutonsDeFermeture).forEach(function (idFenetre) {
