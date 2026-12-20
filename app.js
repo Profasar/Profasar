@@ -1651,16 +1651,44 @@ function afficherTentatives(ch) {
 const fenetreImpression = document.getElementById('fenetre-impression');
 let cartesAImprimer = new Set();   // les cartes choisies (un Set = une liste sans doublons)
 
+// Pour retrouver la même étape après avoir rechargé la page, on retient où en est le joueur
+let impression = null;   // { paquetId, etape, cartes, telecharge, plan }
+
+function sauvegarderImpression() {
+  if (impression) impression.cartes = Array.from(cartesAImprimer); // un Set ne se sauvegarde pas tel quel
+  sauvegarder('profasar-impression', impression);
+}
+
+function fermerImpression() {
+  fenetreImpression.hidden = true;
+  document.getElementById('plan-imprimeries').src = 'about:blank';
+  impression = null;          // fenêtre fermée : plus rien à retrouver
+  sauvegarderImpression();
+}
+
 function montrerEtapeImpression(nom) {
   ['choix', 'apercu', 'plan'].forEach(function (etape) {
     document.getElementById('impression-etape-' + etape).hidden = etape !== nom;
   });
   fenetreImpression.scrollTop = 0;
+  if (impression) { impression.etape = nom; sauvegarderImpression(); }
+}
+
+// Va à l'étape "Où faire imprimer ?" (après le téléchargement, ou en passant l'étape)
+function allerAuPlan(telecharge) {
+  impression.telecharge = telecharge;
+  impression.plan = null;
+  document.getElementById('message-pdf').hidden = !telecharge;
+  document.getElementById('champ-adresse').value = joueur.adresse || '';
+  document.getElementById('zone-plan').hidden = true;
+  document.getElementById('message-position').textContent = '';
+  montrerEtapeImpression('plan');
 }
 
 // --- Étape 1 : choisir les cartes ---
 document.getElementById('bouton-imprimer').addEventListener('click', function () {
   cartesAImprimer = new Set();
+  impression = { paquetId: paquetActif().id, etape: 'choix', cartes: [], telecharge: false, plan: null };
   afficherChoixImpression();
   montrerEtapeImpression('choix');
   fenetreImpression.hidden = false;
@@ -1688,6 +1716,7 @@ function afficherChoixImpression() {
   const n = cartesAImprimer.size;
   document.getElementById('impression-compteur').textContent = n + (n > 1 ? ' cartes choisies' : ' carte choisie');
   document.getElementById('impression-suivant').disabled = n === 0;
+  sauvegarderImpression();
 }
 
 document.getElementById('impression-tout').addEventListener('click', function () {
@@ -1697,9 +1726,7 @@ document.getElementById('impression-tout').addEventListener('click', function ()
   afficherChoixImpression();
 });
 
-document.getElementById('impression-annuler').addEventListener('click', function () {
-  fenetreImpression.hidden = true;
-});
+document.getElementById('impression-annuler').addEventListener('click', fermerImpression);
 
 // --- Étape 2 : dessiner les pages, puis fabriquer le PDF ---
 // Les mesures sont en millimètres. On dessine sur un "canvas" (une feuille de dessin en pixels).
@@ -1952,11 +1979,12 @@ document.getElementById('impression-telecharger').addEventListener('click', func
   lien.click();
   setTimeout(function () { lien.remove(); }, 1000); // on attend un peu, sinon le nom du fichier se perd
 
-  // Page suivante : trouver une imprimerie
-  document.getElementById('champ-adresse').value = joueur.adresse || '';
-  document.getElementById('zone-plan').hidden = true;
-  document.getElementById('message-position').textContent = '';
-  montrerEtapeImpression('plan');
+  allerAuPlan(true);   // page suivante : trouver une imprimerie
+});
+
+// "Passer cette étape" : on va au plan sans télécharger
+document.getElementById('impression-passer').addEventListener('click', function () {
+  allerAuPlan(false);
 });
 
 // --- Étape 3 : les imprimeries près de chez soi, sur un plan Google Maps ---
@@ -1984,12 +2012,11 @@ function chargerGoogleMaps() {
 let planGoogle = null;      // le plan interactif
 let pointIci = null;        // l'adresse (ou la position) du joueur sur le plan
 
-// Le dessin de la bulle "Ici" (un petit dessin SVG : formes + texte)
+// Le dessin de la bulle "Ici" : bulle jaune, "Ici" écrit en noir (un petit dessin SVG : formes + texte)
 const BULLE_ICI =
   '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="34" viewBox="0 0 40 34">'
   + '<path d="M5 1h30a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H25l-5 6-5-6H5a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4z" fill="#FCCE01" stroke="#000" stroke-width="1"/>'
-  + '<rect x="5" y="5" width="30" height="18" rx="3" fill="#000"/>'
-  + '<text x="20" y="18.5" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#FCCE01">Ici</text>'
+  + '<text x="20" y="19" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#000">Ici</text>'
   + '</svg>';
 
 // Distance à vol d'oiseau entre deux points (en mètres), pour dire "à 650 m d'ici"
@@ -2010,6 +2037,8 @@ let reperes = [];           // les repères (épingles) des imprimeries sur le p
 
 // recherche = { adresse: '160 avenue…' } ou { centre: { lat, lng } } (la position du téléphone)
 function afficherPlan(adressePlan, lienMaps, recherche) {
+  // On retient la recherche, pour la refaire si la page est rechargée
+  if (impression) { impression.plan = [adressePlan, lienMaps, recherche]; sauvegarderImpression(); }
   document.getElementById('lien-google-maps').href = lienMaps;
   document.getElementById('zone-plan').hidden = false;
   document.getElementById('fiche-imprimerie').hidden = true;
@@ -2081,7 +2110,7 @@ async function chercherImprimeries(recherche) {
   reperes = [];
   const cadre = new google.maps.LatLngBounds();
 
-  // 3. La bulle "Ici" : petite, jaune, avec "Ici" écrit sur fond noir
+  // 3. La bulle "Ici" : petite, jaune, avec "Ici" écrit en noir
   const repereIci = new google.maps.Marker({
     map: planGoogle,
     position: centre,
@@ -2202,10 +2231,35 @@ document.getElementById('bouton-position').addEventListener('click', function ()
   });
 });
 
-document.getElementById('impression-terminer').addEventListener('click', function () {
-  fenetreImpression.hidden = true;
-  document.getElementById('plan-imprimeries').src = 'about:blank';
-});
+document.getElementById('impression-terminer').addEventListener('click', fermerImpression);
+
+// Après un rechargement : on rouvre la fenêtre d'impression là où le joueur en était
+function reprendreImpression() {
+  const sauve = charger('profasar-impression', null);
+  const p = sauve && paquets.find(function (q) { return q.id === sauve.paquetId; });
+  if (!p || ecranActuel !== 'ecran-creer' || !paquetOuvert || paquetActifId !== p.id) {
+    sauvegarder('profasar-impression', null);   // le paquet n'est plus là : on oublie
+    return;
+  }
+  impression = sauve;
+  // Seulement les cartes qui existent encore dans le paquet
+  cartesAImprimer = new Set(sauve.cartes.filter(function (id) {
+    return p.cartes.some(function (c) { return c.id === id; });
+  }));
+  afficherChoixImpression();
+  fenetreImpression.hidden = false;
+
+  if (sauve.etape === 'apercu' && cartesAImprimer.size > 0) {
+    montrerEtapeImpression('apercu');
+    preparerApercu();                       // on redessine l'aperçu
+  } else if (sauve.etape === 'plan') {
+    const plan = sauve.plan;
+    allerAuPlan(sauve.telecharge);
+    if (plan) afficherPlan(plan[0], plan[1], plan[2]);  // on refait la même recherche
+  } else {
+    montrerEtapeImpression('choix');
+  }
+}
 
 
 // =====================================================================
@@ -2269,6 +2323,7 @@ if (dejaVenu) {
   } else {
     afficherEcran('ecran-creer');
   }
+  reprendreImpression();   // la fenêtre d'impression était ouverte ? on la rouvre
 } else {
   afficherEcran('ecran-accueil');
   sauvegarder('profasar-deja-venu', true); // le téléphone s'en souviendra

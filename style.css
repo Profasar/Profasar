@@ -504,6 +504,13 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
 .ouvert { color: #1a7f37; font-weight: 700; }
 .ferme  { color: #c0392b; font-weight: 700; }
 #zone-plan .bouton { display: inline-block; text-decoration: none; margin: 4px 0 12px; }
+/* "Passer cette étape" : un simple lien souligné, discret */
+.lien-passer {
+  font: inherit; font-size: 0.9rem; font-weight: 600;
+  background: none; border: none; color: var(--noir);
+  text-decoration: underline; cursor: pointer;
+  display: block; margin: 16px auto 0;
+}
 /* "Tout sélectionner" : noir quand tout est sélectionné */
 #impression-tout.actif { background: var(--noir); color: var(--jaune); }
 

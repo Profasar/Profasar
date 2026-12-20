@@ -329,12 +329,13 @@
           <button type="button" id="impression-retour" class="bouton-discret">← Retour</button>
           <button type="button" id="impression-telecharger" class="bouton" disabled>Télécharger</button>
         </div>
+        <button type="button" id="impression-passer" class="lien-passer">Passer cette étape →</button>
       </div>
 
       <!-- Étape 3 : trouver une imprimerie près de chez soi -->
       <div id="impression-etape-plan" hidden>
         <h3 class="question">Où faire imprimer tes cartes ?</h3>
-        <p class="aide">Ton PDF est téléchargé ✓<br>Indique ton adresse pour voir les imprimeries près de chez toi.</p>
+        <p class="aide"><span id="message-pdf">Ton PDF est téléchargé ✓<br></span>Indique ton adresse pour voir les imprimeries près de chez toi.</p>
         <form id="formulaire-adresse" class="formulaire-adresse">
           <input type="text" id="champ-adresse" class="champ-adresse" placeholder="Ton adresse ou ta ville"
                  autocomplete="street-address" aria-label="Ton adresse">
