@@ -348,6 +348,7 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
 
 .actions-challenge { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .actions-challenge .bouton-discret { margin: 12px 0 0; }
+.bouton-terminer { margin: 16px auto 0; }
 
 /* ===== 16. ÉTAPE 4 : HISTORIQUE ===== */
 .bilan { font-size: 1.1rem; }

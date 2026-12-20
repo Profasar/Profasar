@@ -61,6 +61,16 @@ if (!paquets || paquets.length === 0) {
 
 let challenges = charger('profasar-challenges', []);
 
+// Nouvelle règle : c'est le joueur qui termine lui-même son challenge (champ "cloture").
+// Les anciens challenges dont le délai est passé et dont toutes les cases sont cochées
+// sont terminés automatiquement. Les autres restent ouverts : on peut encore cocher les oublis.
+challenges.forEach(function (ch) {
+  if (ch.cloture === undefined && !ch.annule && ch.jours.every(Boolean)
+      && ajouterJours(ch.dateDebut, ch.jours.length - 1) < aujourdhui()) {
+    ch.cloture = true;
+  }
+});
+
 // Le joueur : pour l'instant, juste son pseudo
 //   { pseudo: "Jeanne" }
 let joueur = charger('profasar-joueur', { pseudo: '' });
@@ -183,8 +193,13 @@ function dureeChoisie(champDebut, champFin) {
 }
 
 function estEnCours(challenge) {
-  // pas annulé, et pas encore terminé (ou pas encore commencé)
-  return !challenge.annule && dateFin(challenge) >= aujourdhui();
+  // pas annulé, et pas encore terminé par le joueur (même si le délai est passé)
+  return !challenge.annule && !challenge.cloture;
+}
+
+// Le délai est passé, mais le joueur n'a pas encore terminé son challenge
+function delaiEcoule(challenge) {
+  return estEnCours(challenge) && dateFin(challenge) < aujourdhui();
 }
 
 
@@ -973,6 +988,26 @@ document.getElementById('confirmation-non').addEventListener('click', function (
   actionSiOui = null;
 });
 
+// "Terminer le challenge" : le joueur décide que c'est fini.
+// Le résultat dépend des cases : toutes cochées = accompli, sinon non accompli.
+function demanderCloture(challenge) {
+  const coches = challenge.jours.filter(Boolean).length;
+  const total = challenge.jours.length;
+  const detail = coches === total
+    ? 'Tous les jours sont cochés : il sera accompli ✓'
+    : coches + '/' + total + ' jours cochés : il sera considéré comme non accompli.';
+  demanderConfirmation(
+    'Terminer ce challenge ?',
+    detail + ' Tu ne pourras plus cocher de cases.',
+    function () {
+      challenge.cloture = true;
+      challenge.dateCloture = aujourdhui();
+      toutSauvegarder();
+      toutAfficher(); // le paquet se débloque : on peut tirer une nouvelle carte
+    }
+  );
+}
+
 function demanderAnnulation(challenge) {
   demanderConfirmation(
     'Veux-tu vraiment annuler ton challenge ?',
@@ -1023,13 +1058,21 @@ function afficherChallenges() {
     const statut = document.createElement('p');
     statut.className = 'challenge-statut';
     const ecart = joursEntre(aujourdhui(), ch.dateDebut);
+    const coches = ch.jours.filter(Boolean).length;
+    let aide = null; // petit conseil sous le statut (seulement si le délai est écoulé)
     if (ecart > 0) {
       statut.textContent = ecart === 1 ? 'Commence demain' : 'Commence dans ' + ecart + ' jours';
+    } else if (delaiEcoule(ch)) {
+      statut.textContent = 'Délai écoulé · ' + coches + '/' + ch.jours.length + ' réussi' + (coches > 1 ? 's' : '');
+      aide = document.createElement('p');
+      aide.className = 'aide';
+      aide.textContent = 'Coche les jours oubliés, puis termine ton challenge.';
     } else {
       const reussis = ch.jours.filter(Boolean).length; // compte les cases cochées
       statut.textContent = 'Jour ' + (1 - ecart) + ' sur ' + ch.jours.length + ' · ' + reussis + '/' + ch.jours.length + ' réussi' + (reussis > 1 ? 's' : '');
     }
     bloc.appendChild(statut);
+    if (aide) bloc.appendChild(aide);
 
     // Les cases (une par jour)
     const jours = document.createElement('div');
@@ -1063,6 +1106,10 @@ function afficherChallenges() {
       fabriquerBouton('📝 Mes notes', 'bouton-discret', function () { ouvrirDetail(ch); }),
       fabriquerBouton('Annuler ce challenge', 'bouton-discret', function () { demanderAnnulation(ch); })
     );
+    // Dès le dernier jour, le joueur peut terminer son challenge lui-même
+    if (dateFin(ch) <= aujourdhui()) {
+      bloc.appendChild(fabriquerBouton('🏁 Terminer le challenge', 'bouton bouton-terminer', function () { demanderCloture(ch); }));
+    }
     bloc.appendChild(actionsChallenge);
 
     zone.appendChild(bloc);
@@ -1074,9 +1121,9 @@ function afficherChallenges() {
 // 10. RÉUSSI OU RATÉ ?
 // =====================================================================
 
-// Un challenge est terminé s'il a été annulé, ou si son 6e jour est passé
+// Un challenge est terminé s'il a été annulé, ou si le joueur l'a terminé lui-même
 function estTermine(challenge) {
-  return challenge.annule || dateFin(challenge) < aujourdhui();
+  return !!(challenge.annule || challenge.cloture);
 }
 
 // Réussi = tous les jours tenus (toutes les cases cochées), sans abandon
@@ -1129,6 +1176,7 @@ function texteEssai(ch) {
 function texteStatut(ch) {
   if (ch.annule) return '✗ Non accompli · abandonné le ' + formaterDate(ch.dateAnnulation || ch.dateDebut);
   const tenus = ch.jours.filter(Boolean).length + '/' + ch.jours.length;
+  if (delaiEcoule(ch)) return 'Délai écoulé, à terminer · ' + tenus + ' jours tenus';
   if (!estTermine(ch)) return 'En cours · ' + tenus + ' jours tenus';
   return estReussi(ch) ? '✓ Accompli · ' + ch.jours.length + ' jours sur ' + ch.jours.length + ' !' : '✗ Non accompli · ' + tenus + ' jours tenus';
 }
@@ -1487,7 +1535,8 @@ document.getElementById('confirmer-retenter').addEventListener('click', function
     notes: ch.notes,
     bilan: ch.bilan,
     annule: !!ch.annule,
-    dateAnnulation: ch.dateAnnulation
+    dateAnnulation: ch.dateAnnulation,
+    cloture: true
   });
 
   // 2. On repart à zéro avec la nouvelle date : le challenge quitte la catégorie "Raté"
@@ -1497,6 +1546,8 @@ document.getElementById('confirmer-retenter').addEventListener('click', function
   ch.bilan = '';
   ch.annule = false;
   delete ch.dateAnnulation;
+  delete ch.cloture;
+  delete ch.dateCloture;
 
   toutSauvegarder();
   fenetreDetail.hidden = true;
@@ -1513,8 +1564,8 @@ function fabriquerBlocEssai(e, numero) {
 
   let resultat = t.jours.filter(Boolean).length + '/' + t.jours.length;
   if (t.annule) resultat += ' · abandonné';
-  else if (t.jours.every(Boolean)) resultat += ' · accompli ✓';
   else if (e.challenge && estEnCours(t)) resultat += ' · en cours';
+  else if (t.jours.every(Boolean)) resultat += ' · accompli ✓';
 
   const titre = document.createElement('p');
   titre.className = 'tentative-titre';
