@@ -1359,13 +1359,15 @@ function afficherProfil() {
     const pastille = document.createElement('span');
     if (c.etat === 'accomplie') {
       pastille.className = 'pastille reussi';
-      pastille.textContent = '✓ Accomplie';
+      pastille.textContent = '✔';                     // juste le petit symbole
+      pastille.title = 'Accomplie';                    // le mot reste lisible par les lecteurs d'écran
     } else if (c.etat === 'en-cours') {
       pastille.className = 'pastille en-cours';
       pastille.textContent = '⏳ En cours';
     } else {
       pastille.className = 'pastille rate';
-      pastille.textContent = '✗ Non accomplie';
+      pastille.textContent = '✖';
+      pastille.title = 'Non accomplie';
     }
     carte.appendChild(pastille);
 
