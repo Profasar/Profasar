@@ -226,6 +226,7 @@ function afficherEcran(idEcran) {
     ecran.classList.remove('actif');
   });
   document.getElementById(idEcran).classList.add('actif');
+  document.getElementById('ecran-profil').style.minHeight = ''; // on enlève l'espace ajouté par les filtres
 
   // Sur l'accueil, pas de barre du bas (ni de bulle) : le joueur passe par "Commencer"
   document.body.classList.toggle('sans-navigation', idEcran === 'ecran-accueil');
@@ -1490,7 +1491,22 @@ document.getElementById('pseudo-joueur').addEventListener('input', function (eve
 document.querySelectorAll('#filtre-historique .puce').forEach(function (puce) {
   puce.addEventListener('click', function () {
     filtreHistorique = puce.dataset.filtre;
-    afficherProfil();
+
+    // Les filtres ne doivent pas "sauter" sur l'écran quand la liste change de taille.
+    // 1. On note où se trouvent les filtres sur l'écran AVANT le changement
+    const filtres = document.getElementById('filtre-historique');
+    const positionAvant = filtres.getBoundingClientRect().top;
+
+    afficherProfil(); // 2. on affiche les cartes du nouveau filtre
+
+    // 3. On calcule de combien il faut défiler pour remettre les filtres au même endroit
+    const cible = window.scrollY + filtres.getBoundingClientRect().top - positionAvant;
+    // 4. Si la page est devenue trop courte pour ça, on l'allonge par le bas (espace vide)
+    const ecran = document.getElementById('ecran-profil');
+    ecran.style.minHeight = '';
+    const manque = cible + window.innerHeight - document.documentElement.scrollHeight;
+    if (manque > 0) ecran.style.minHeight = (ecran.offsetHeight + manque) + 'px';
+    window.scrollTo(0, cible);
   });
 });
 
