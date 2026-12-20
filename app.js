@@ -2118,7 +2118,8 @@ document.getElementById('formulaire-adresse').addEventListener('submit', functio
   toutSauvegarder();
   const recherche = 'imprimerie près de ' + adresse;
   afficherPlan(
-    'https://maps.google.com/maps?q=' + encodeURIComponent(recherche) + '&output=embed',
+    // z=14 : on zoome sur le quartier (sans ça, Google montre le monde entier)
+    'https://maps.google.com/maps?q=' + encodeURIComponent(recherche) + '&z=14&hl=fr&output=embed',
     'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(recherche),
     { texte: recherche }
   );
