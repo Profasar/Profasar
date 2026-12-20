@@ -1982,9 +1982,33 @@ function chargerGoogleMaps() {
 }
 
 let planGoogle = null;      // le plan interactif
+let pointIci = null;        // l'adresse (ou la position) du joueur sur le plan
+
+// Le dessin de la bulle "Ici" (un petit dessin SVG : formes + texte)
+const BULLE_ICI =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="34" viewBox="0 0 40 34">'
+  + '<path d="M5 1h30a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H25l-5 6-5-6H5a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4z" fill="#FCCE01" stroke="#000" stroke-width="1"/>'
+  + '<rect x="5" y="5" width="30" height="18" rx="3" fill="#000"/>'
+  + '<text x="20" y="18.5" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#FCCE01">Ici</text>'
+  + '</svg>';
+
+// Distance à vol d'oiseau entre deux points (en mètres), pour dire "à 650 m d'ici"
+function distanceEnMetres(a, b) {
+  const lat1 = typeof a.lat === 'function' ? a.lat() : a.lat, lng1 = typeof a.lng === 'function' ? a.lng() : a.lng;
+  const lat2 = typeof b.lat === 'function' ? b.lat() : b.lat, lng2 = typeof b.lng === 'function' ? b.lng() : b.lng;
+  const rad = Math.PI / 180, R = 6371000;   // le rayon de la Terre
+  const x = (lng2 - lng1) * rad * Math.cos((lat1 + lat2) / 2 * rad);
+  const y = (lat2 - lat1) * rad;
+  return Math.sqrt(x * x + y * y) * R;
+}
+
+function texteDistance(metres) {
+  if (metres < 1000) return Math.round(metres / 10) * 10 + ' m';
+  return (metres / 1000).toFixed(1).replace('.', ',') + ' km';
+}
 let reperes = [];           // les repères (épingles) des imprimeries sur le plan
 
-// recherche = { texte: 'imprimerie près de Lyon' } ou { texte: 'imprimerie', centre: { lat, lng } }
+// recherche = { adresse: '160 avenue…' } ou { centre: { lat, lng } } (la position du téléphone)
 function afficherPlan(adressePlan, lienMaps, recherche) {
   document.getElementById('lien-google-maps').href = lienMaps;
   document.getElementById('zone-plan').hidden = false;
@@ -2028,21 +2052,52 @@ async function chercherImprimeries(recherche) {
     });
   }
 
-  // On demande à Google les imprimeries, avec les informations qu'on veut afficher
+  // 1. Où est "ici" ? Avec la position du téléphone, on le sait déjà.
+  //    Avec une adresse écrite, on demande à Google de la trouver sur le plan.
+  let centre = recherche.centre;
+  if (!centre) {
+    const reponse = await Place.searchByText({ textQuery: recherche.adresse, fields: ['location'], maxResultCount: 1 });
+    if (reponse.places.length === 0) {
+      aide.textContent = 'Adresse introuvable. Vérifie-la (avec la ville) et réessaie.';
+      return;
+    }
+    centre = reponse.places[0].location;
+  }
+  pointIci = centre;
+
+  // 2. On demande à Google les imprimeries autour d'"ici", avec les informations qu'on veut afficher
   const demande = {
-    textQuery: recherche.texte,
+    textQuery: 'imprimerie',
     fields: ['displayName', 'location', 'formattedAddress', 'rating', 'userRatingCount',
              'nationalPhoneNumber', 'websiteURI', 'regularOpeningHours', 'utcOffsetMinutes', 'googleMapsURI'],
     language: 'fr',
     maxResultCount: 15
   };
-  if (recherche.centre) demande.locationBias = { center: recherche.centre, radius: 5000 };
+  demande.locationBias = { center: centre, radius: 5000 };   // dans un rayon d'environ 5 km
   const { places } = await Place.searchByText(demande);
 
-  // On enlève les anciens repères, puis on en pose un par imprimerie
+  // On enlève les anciens repères
   reperes.forEach(function (r) { r.setMap(null); });
   reperes = [];
   const cadre = new google.maps.LatLngBounds();
+
+  // 3. La bulle "Ici" : petite, jaune, avec "Ici" écrit sur fond noir
+  const repereIci = new google.maps.Marker({
+    map: planGoogle,
+    position: centre,
+    title: 'Ici',
+    zIndex: 1000,                      // toujours au-dessus des imprimeries
+    clickable: false,
+    icon: {
+      url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(BULLE_ICI),
+      scaledSize: new google.maps.Size(40, 34),
+      anchor: new google.maps.Point(20, 34)   // la pointe de la bulle tombe pile sur l'adresse
+    }
+  });
+  reperes.push(repereIci);
+  cadre.extend(centre);
+
+  // 4. Un repère par imprimerie
   places.forEach(function (lieu) {
     const repere = new google.maps.Marker({ map: planGoogle, position: lieu.location, title: lieu.displayName });
     repere.addListener('click', function () { afficherFicheImprimerie(lieu); });
@@ -2052,11 +2107,11 @@ async function chercherImprimeries(recherche) {
 
   if (places.length === 0) {
     aide.textContent = 'Aucune imprimerie trouvée par ici. Essaie une autre adresse.';
-    if (recherche.centre) planGoogle.setCenter(recherche.centre);
+    planGoogle.setCenter(centre);
+    planGoogle.setZoom(14);
     return;
   }
-  planGoogle.fitBounds(cadre);   // on cadre le plan pour voir toutes les imprimeries
-  if (places.length === 1) planGoogle.setZoom(15);
+  planGoogle.fitBounds(cadre);   // on cadre le plan pour voir "Ici" et toutes les imprimeries
   aide.textContent = places.length + (places.length > 1 ? ' imprimeries trouvées' : ' imprimerie trouvée')
     + '. Touche-en une pour voir ses informations.';
 }
@@ -2080,6 +2135,7 @@ async function afficherFicheImprimerie(lieu) {
     return p;
   }
 
+  if (pointIci && lieu.location) ligne('🚶 À ' + texteDistance(distanceEnMetres(pointIci, lieu.location)) + ' d’ici');
   if (lieu.rating) {
     ligne('⭐ ' + lieu.rating.toFixed(1).replace('.', ',') + ' (' + (lieu.userRatingCount || 0) + ' avis)');
   }
@@ -2121,7 +2177,7 @@ document.getElementById('formulaire-adresse').addEventListener('submit', functio
     // z=14 : on zoome sur le quartier (sans ça, Google montre le monde entier)
     'https://maps.google.com/maps?q=' + encodeURIComponent(recherche) + '&z=14&hl=fr&output=embed',
     'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(recherche),
-    { texte: recherche }
+    { adresse: adresse }
   );
 });
 
@@ -2139,7 +2195,7 @@ document.getElementById('bouton-position').addEventListener('click', function ()
     afficherPlan(
       'https://maps.google.com/maps?q=imprimerie&ll=' + lat + ',' + lng + '&z=14&output=embed',
       'https://www.google.com/maps/search/imprimerie/@' + lat + ',' + lng + ',14z',
-      { texte: 'imprimerie', centre: { lat: Number(lat), lng: Number(lng) } }
+      { centre: { lat: Number(lat), lng: Number(lng) } }
     );
   }, function () {
     message.textContent = 'Position refusée ou introuvable. Écris ton adresse à la place.';
