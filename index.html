@@ -49,7 +49,18 @@
     <!-- VUE B : un paquet ouvert -->
     <div id="vue-paquet" hidden>
       <button type="button" id="bouton-retour-paquets" class="bouton-retour">← Mes paquets</button>
-      <h3 id="titre-paquet-ouvert" class="titre-paquet"></h3>
+      <!-- Le nom du paquet, avec la petite imprimante à sa droite -->
+      <div class="ligne-titre-paquet">
+        <h3 id="titre-paquet-ouvert" class="titre-paquet"></h3>
+        <button type="button" id="bouton-imprimer" class="bouton-imprimer" aria-label="Imprimer ce paquet">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9V3h12v6"/>
+            <rect x="3" y="9" width="18" height="8" rx="1"/>
+            <rect x="7" y="14" width="10" height="7"/>
+          </svg>
+        </button>
+      </div>
 
       <!-- La recherche d'idées : les cartes n'apparaissent que si un mot clé est tapé -->
       <input type="search" id="recherche-idees" class="barre-recherche"
@@ -286,6 +297,62 @@
   </div>
 
   <!-- FENÊTRE DÉTAIL D'UN CHALLENGE : notes jour par jour + bilan -->
+  <!-- FENÊTRE "IMPRIMER MON JEU" : 3 étapes (choisir les cartes → aperçu du PDF → trouver une imprimerie) -->
+  <div id="fenetre-impression" class="fenetre fenetre-defilante" hidden>
+    <div class="boite boite-large boite-impression">
+
+      <!-- Étape 1 : choisir les cartes -->
+      <div id="impression-etape-choix">
+        <h3 class="question">Quelles cartes veux-tu imprimer ?</h3>
+        <div class="ligne-tout-selectionner">
+          <button type="button" id="impression-tout" class="bouton-discret">Tout sélectionner</button>
+          <span id="impression-compteur" class="aide"></span>
+        </div>
+        <div id="impression-cartes" class="grille-cartes grille-impression"></div>
+        <div class="boutons-confirmation">
+          <button type="button" id="impression-annuler" class="bouton-discret">Annuler</button>
+          <button type="button" id="impression-suivant" class="bouton">Suivant</button>
+        </div>
+      </div>
+
+      <!-- Étape 2 : l'aperçu du PDF -->
+      <div id="impression-etape-apercu" hidden>
+        <h3 class="question">Aperçu de ton jeu de cartes</h3>
+        <div class="infos-impression">
+          <p><strong>Format des cartes :</strong> 42 × 65 mm (mini cartes)</p>
+          <p><strong>Papier :</strong> carton épais 350 g/m², pelliculé (plastifié) recto-verso</p>
+          <p><strong>Impression :</strong> recto-verso (retourner sur le bord long), puis découper le long des traits</p>
+        </div>
+        <p id="impression-attente" class="aide">Préparation de l’aperçu…</p>
+        <div id="impression-pages" class="pages-apercu"></div>
+        <div class="boutons-confirmation">
+          <button type="button" id="impression-retour" class="bouton-discret">← Retour</button>
+          <button type="button" id="impression-telecharger" class="bouton" disabled>Télécharger</button>
+        </div>
+      </div>
+
+      <!-- Étape 3 : trouver une imprimerie près de chez soi -->
+      <div id="impression-etape-plan" hidden>
+        <h3 class="question">Où faire imprimer tes cartes ?</h3>
+        <p class="aide">Ton PDF est téléchargé ✓<br>Indique ton adresse pour voir les imprimeries près de chez toi.</p>
+        <form id="formulaire-adresse" class="formulaire-adresse">
+          <input type="text" id="champ-adresse" class="champ-adresse" placeholder="Ton adresse ou ta ville"
+                 autocomplete="street-address" aria-label="Ton adresse">
+          <button type="submit" class="bouton">Chercher</button>
+        </form>
+        <button type="button" id="bouton-position" class="bouton-discret">📍 Utiliser ma position</button>
+        <p id="message-position" class="aide"></p>
+        <div id="zone-plan" hidden>
+          <iframe id="plan-imprimeries" class="plan-imprimeries" title="Imprimeries à proximité"></iframe>
+          <p class="aide">Touche une imprimerie pour voir ses avis. Pour ses horaires, son site et l’appeler, ouvre Google Maps :</p>
+          <a id="lien-google-maps" class="bouton" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>
+        </div>
+        <button type="button" id="impression-terminer" class="bouton-discret">Terminer</button>
+      </div>
+
+    </div>
+  </div>
+
   <div id="fenetre-detail" class="fenetre fenetre-defilante" hidden>
     <div class="boite boite-large">
       <p id="detail-infos" class="challenge-infos"></p>

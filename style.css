@@ -442,6 +442,47 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
 }
 .titre-paquet { font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 1.8rem; margin: 0 0 14px; }
 
+/* Le titre du paquet + la petite imprimante à sa droite */
+.ligne-titre-paquet { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; }
+.ligne-titre-paquet .titre-paquet { margin: 0; }
+.bouton-imprimer {
+  background: none; border: none; padding: 4px; cursor: pointer;
+  color: var(--noir); opacity: 0.6;            /* discrète */
+  display: flex;
+}
+
+/* ===== IMPRIMER MON JEU ===== */
+.boite-impression { text-align: center; }
+.ligne-tout-selectionner { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
+.ligne-tout-selectionner .bouton-discret { margin: 0; }
+.ligne-tout-selectionner .aide { margin: 0; }
+.grille-impression { grid-template-columns: repeat(auto-fill, minmax(95px, 1fr)); gap: 8px; }
+.grille-impression .carte { font-size: 0.75rem; padding: 8px; cursor: pointer; opacity: 0.4; }
+.grille-impression .carte.choisie { opacity: 1; outline: 4px solid var(--jaune); outline-offset: -4px; }
+.grille-impression .carte.choisie::after {          /* le petit ✓ des cartes choisies */
+  content: '✓';
+  position: absolute; top: 4px; right: 4px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--jaune); color: var(--noir);
+  font: 700 0.75rem 'Quicksand', sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+.infos-impression {
+  text-align: left; font-size: 0.9rem; font-weight: 500;
+  border: 3px solid var(--noir); background: #fff;
+  padding: 10px 14px; margin: 12px 0;
+}
+.infos-impression p { margin: 4px 0; }
+.pages-apercu { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.pages-apercu img { width: 100%; max-width: 420px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); background: #fff; }
+.formulaire-adresse { display: flex; flex-direction: column; gap: 10px; align-items: center; margin: 12px 0; }
+.champ-adresse {
+  font: inherit; width: 100%; padding: 10px 12px;
+  border: 2px solid var(--noir); background: #fff;
+}
+.plan-imprimeries { width: 100%; height: 60vh; border: 3px solid var(--noir); margin-top: 8px; }
+#zone-plan .bouton { display: inline-block; text-decoration: none; margin: 4px 0 12px; }
+
 .barre-recherche {
   width: 100%;
   font: inherit; font-weight: 500; font-size: 0.9rem;

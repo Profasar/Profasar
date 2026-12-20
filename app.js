@@ -461,6 +461,7 @@ document.getElementById('menu-supprimer').addEventListener('click', function () 
 function afficherPaquetOuvert() {
   const p = paquetActif();
   document.getElementById('titre-paquet-ouvert').textContent = p.nom;
+  document.getElementById('bouton-imprimer').hidden = p.cartes.length === 0; // rien à imprimer
 
   zonePaquet.innerHTML = '';
   p.cartes.forEach(function (c) {
@@ -1643,6 +1644,351 @@ function afficherTentatives(ch) {
 
 
 // =====================================================================
+// 13 quinquies. IMPRIMER SON JEU DE CARTES
+// Étape 1 : choisir les cartes → Étape 2 : aperçu + PDF → Étape 3 : trouver une imprimerie
+// =====================================================================
+
+const fenetreImpression = document.getElementById('fenetre-impression');
+let cartesAImprimer = new Set();   // les cartes choisies (un Set = une liste sans doublons)
+
+function montrerEtapeImpression(nom) {
+  ['choix', 'apercu', 'plan'].forEach(function (etape) {
+    document.getElementById('impression-etape-' + etape).hidden = etape !== nom;
+  });
+  fenetreImpression.scrollTop = 0;
+}
+
+// --- Étape 1 : choisir les cartes ---
+document.getElementById('bouton-imprimer').addEventListener('click', function () {
+  cartesAImprimer = new Set();
+  afficherChoixImpression();
+  montrerEtapeImpression('choix');
+  fenetreImpression.hidden = false;
+});
+
+function afficherChoixImpression() {
+  const p = paquetActif();
+  const zone = document.getElementById('impression-cartes');
+  zone.innerHTML = '';
+  p.cartes.forEach(function (c) {
+    const carte = fabriquerCarte(c.texte);
+    if (cartesAImprimer.has(c.id)) carte.classList.add('choisie');
+    carte.addEventListener('click', function () {
+      // 1er toucher : choisie. 2e toucher : plus choisie.
+      if (cartesAImprimer.has(c.id)) cartesAImprimer.delete(c.id);
+      else cartesAImprimer.add(c.id);
+      afficherChoixImpression();
+    });
+    zone.appendChild(carte);
+  });
+
+  const toutes = cartesAImprimer.size === p.cartes.length;
+  document.getElementById('impression-tout').textContent = toutes ? 'Tout désélectionner' : 'Tout sélectionner';
+  const n = cartesAImprimer.size;
+  document.getElementById('impression-compteur').textContent = n + (n > 1 ? ' cartes choisies' : ' carte choisie');
+  document.getElementById('impression-suivant').disabled = n === 0;
+}
+
+document.getElementById('impression-tout').addEventListener('click', function () {
+  const p = paquetActif();
+  if (cartesAImprimer.size === p.cartes.length) cartesAImprimer = new Set();
+  else cartesAImprimer = new Set(p.cartes.map(function (c) { return c.id; }));
+  afficherChoixImpression();
+});
+
+document.getElementById('impression-annuler').addEventListener('click', function () {
+  fenetreImpression.hidden = true;
+});
+
+// --- Étape 2 : dessiner les pages, puis fabriquer le PDF ---
+// Les mesures sont en millimètres. On dessine sur un "canvas" (une feuille de dessin en pixels).
+const MM = 10;                         // 10 pixels par millimètre : assez net pour l'imprimerie
+const FEUILLE = { l: 210, h: 297 };    // une feuille A4
+const CARTE_IMP = { l: 42, h: 65 };    // une mini carte
+const COLONNES = 4, LIGNES = 4, ECART = 4;   // 16 cartes par feuille, 4 mm entre elles
+const MARGE_G = (FEUILLE.l - COLONNES * CARTE_IMP.l - (COLONNES - 1) * ECART) / 2;
+const MARGE_H = (FEUILLE.h - LIGNES * CARTE_IMP.h - (LIGNES - 1) * ECART) / 2;
+
+let pdfPret = null;   // le fichier PDF fabriqué, prêt à télécharger
+
+document.getElementById('impression-suivant').addEventListener('click', function () {
+  montrerEtapeImpression('apercu');
+  preparerApercu();
+});
+document.getElementById('impression-retour').addEventListener('click', function () {
+  montrerEtapeImpression('choix');
+});
+
+function chargerImage(chemin) {
+  return new Promise(function (ok, erreur) {
+    const image = new Image();
+    image.onload = function () { ok(image); };
+    image.onerror = erreur;
+    image.src = chemin;
+  });
+}
+
+// Coupe un texte en lignes qui tiennent dans une largeur donnée
+function couperEnLignes(ctx, texte, largeurMax) {
+  const mots = texte.split(' ');
+  const lignes = [];
+  let ligne = '';
+  mots.forEach(function (mot) {
+    const essai = ligne ? ligne + ' ' + mot : mot;
+    if (ctx.measureText(essai).width <= largeurMax || !ligne) ligne = essai;
+    else { lignes.push(ligne); ligne = mot; }
+  });
+  if (ligne) lignes.push(ligne);
+  return lignes;
+}
+
+// Le recto : carte noire, texte jaune, comme dans l'appli
+function dessinerRecto(ctx, x, y, texte) {
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(x, y, CARTE_IMP.l * MM, CARTE_IMP.h * MM);
+
+  // Espace insécable devant ! ? : ; (ils ne partent jamais seuls à la ligne)
+  texte = texte.trim().replace(/ ([!?:;])/g, '\u00A0$1');
+  const largeurMax = 34 * MM, hauteurMax = 54 * MM;
+  // On essaie une grande taille de texte, et on réduit jusqu'à ce que tout rentre
+  let taille = 6.5 * MM, lignes;
+  while (true) {
+    ctx.font = taille + 'px "Fjalla One", sans-serif';
+    lignes = couperEnLignes(ctx, texte, largeurMax);
+    const tropLarge = lignes.some(function (l) { return ctx.measureText(l).width > largeurMax; });
+    if ((!tropLarge && lignes.length * taille * 1.3 <= hauteurMax) || taille <= 2.5 * MM) break;
+    taille -= 0.25 * MM;
+  }
+  ctx.fillStyle = '#FCCE01';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const hauteurLigne = taille * 1.3;
+  const depart = y + (CARTE_IMP.h * MM - lignes.length * hauteurLigne) / 2 + hauteurLigne / 2;
+  lignes.forEach(function (l, i) {
+    ctx.fillText(l, x + CARTE_IMP.l * MM / 2, depart + i * hauteurLigne);
+  });
+}
+
+// Le verso : fond jaune avec ton logo, comme le dos des cartes dans l'appli
+function dessinerVerso(ctx, x, y, logo) {
+  ctx.fillStyle = '#FCCE01';
+  ctx.fillRect(x, y, CARTE_IMP.l * MM, CARTE_IMP.h * MM);
+  const largeurLogo = CARTE_IMP.l * 0.6 * MM;
+  const hauteurLogo = largeurLogo * logo.height / logo.width;
+  const haut = y + (CARTE_IMP.h * MM - hauteurLogo) / 2 + 2 * MM;
+  ctx.drawImage(logo, x + (CARTE_IMP.l * MM - largeurLogo) / 2, haut, largeurLogo, hauteurLogo);
+  ctx.fillStyle = '#000000';
+  ctx.font = (3.2 * MM) + 'px "Fjalla One", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('Profasar', x + CARTE_IMP.l * 0.88 * MM, haut - 0.5 * MM);
+}
+
+// Fabrique une page : 'recto' ou 'verso'
+function dessinerPage(cartes, face, numero, total, nomPaquet, logo) {
+  const canvas = document.createElement('canvas');
+  canvas.width = FEUILLE.l * MM;
+  canvas.height = FEUILLE.h * MM;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Les indications pour l'imprimerie, en haut de chaque page
+  ctx.fillStyle = '#555555';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 ' + (2.6 * MM) + 'px "Quicksand", sans-serif';
+  ctx.fillText('Profasar · « ' + nomPaquet + ' » · page ' + numero + '/' + total + ' · ' + (face === 'recto' ? 'RECTO' : 'VERSO'),
+    canvas.width / 2, MARGE_H / 2 * MM - 1.6 * MM);
+  ctx.fillText('Cartes 42 × 65 mm · Carton 350 g/m² pelliculé (plastifié) · Recto-verso, bord long · Découper le long des traits',
+    canvas.width / 2, MARGE_H / 2 * MM + 1.8 * MM);
+
+  cartes.forEach(function (c, i) {
+    let colonne = i % COLONNES;
+    const ligne = Math.floor(i / COLONNES);
+    // Au verso, les colonnes sont inversées : une fois la feuille retournée, chaque dos tombe sous sa carte
+    if (face === 'verso') colonne = COLONNES - 1 - colonne;
+    const x = (MARGE_G + colonne * (CARTE_IMP.l + ECART)) * MM;
+    const y = (MARGE_H + ligne * (CARTE_IMP.h + ECART)) * MM;
+    if (face === 'recto') dessinerRecto(ctx, x, y, c.texte);
+    else dessinerVerso(ctx, x, y, logo);
+    // Le trait de coupe, fin et gris
+    ctx.strokeStyle = '#999999';
+    ctx.lineWidth = 0.2 * MM;
+    ctx.strokeRect(x, y, CARTE_IMP.l * MM, CARTE_IMP.h * MM);
+  });
+  return canvas;
+}
+
+// Transforme un canvas en image JPEG (une suite d'octets)
+function versJPEG(canvas) {
+  return new Promise(function (ok) {
+    canvas.toBlob(function (blob) {
+      blob.arrayBuffer().then(function (tampon) { ok({ blob: blob, octets: new Uint8Array(tampon) }); });
+    }, 'image/jpeg', 0.92);
+  });
+}
+
+// Fabrique un vrai fichier PDF, avec une image pleine page par page.
+// Un PDF, c'est du texte qui décrit des "objets" numérotés (le document, les pages, les images),
+// suivi d'une table qui dit à quel endroit du fichier commence chaque objet.
+function fabriquerPDF(images, largeurPx, hauteurPx) {
+  const encodeur = new TextEncoder();
+  const morceaux = [];
+  const positions = [];
+  let taille = 0;
+  function ajouter(x) {
+    const octets = typeof x === 'string' ? encodeur.encode(x) : x;
+    morceaux.push(octets);
+    taille += octets.length;
+  }
+  const L = 595.28, H = 841.89;   // une page A4, en "points" (l'unité des PDF)
+  const nbObjets = 2 + images.length * 3;
+
+  ajouter('%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n');
+  positions[1] = taille;
+  ajouter('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  const pages = images.map(function (_, i) { return (3 + i * 3) + ' 0 R'; }).join(' ');
+  positions[2] = taille;
+  ajouter('2 0 obj\n<< /Type /Pages /Kids [' + pages + '] /Count ' + images.length + ' >>\nendobj\n');
+
+  images.forEach(function (octets, i) {
+    const nPage = 3 + i * 3, nContenu = nPage + 1, nImage = nPage + 2;
+    positions[nPage] = taille;
+    ajouter(nPage + ' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + L + ' ' + H + '] '
+      + '/Resources << /XObject << /Im0 ' + nImage + ' 0 R >> >> /Contents ' + nContenu + ' 0 R >>\nendobj\n');
+    const dessin = 'q ' + L + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q';
+    positions[nContenu] = taille;
+    ajouter(nContenu + ' 0 obj\n<< /Length ' + dessin.length + ' >>\nstream\n' + dessin + '\nendstream\nendobj\n');
+    positions[nImage] = taille;
+    ajouter(nImage + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + largeurPx + ' /Height ' + hauteurPx
+      + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + octets.length + ' >>\nstream\n');
+    ajouter(octets);
+    ajouter('\nendstream\nendobj\n');
+  });
+
+  const debutTable = taille;
+  let table = 'xref\n0 ' + (nbObjets + 1) + '\n0000000000 65535 f \n';
+  for (let n = 1; n <= nbObjets; n++) table += String(positions[n]).padStart(10, '0') + ' 00000 n \n';
+  ajouter(table);
+  ajouter('trailer\n<< /Size ' + (nbObjets + 1) + ' /Root 1 0 R >>\nstartxref\n' + debutTable + '\n%%EOF\n');
+  return new Blob(morceaux, { type: 'application/pdf' });
+}
+
+async function preparerApercu() {
+  const zone = document.getElementById('impression-pages');
+  const attente = document.getElementById('impression-attente');
+  const bouton = document.getElementById('impression-telecharger');
+  zone.innerHTML = '';
+  attente.hidden = false;
+  attente.textContent = 'Préparation de l’aperçu…';
+  bouton.disabled = true;
+  pdfPret = null;
+
+  try {
+    const p = paquetActif();
+    const cartes = p.cartes.filter(function (c) { return cartesAImprimer.has(c.id); });
+    // On attend que les polices et le logo soient prêts avant de dessiner
+    await document.fonts.load('40px "Fjalla One"');
+    await document.fonts.load('600 40px "Quicksand"');
+    const logo = await chargerImage('images/logo.png');
+
+    // On découpe les cartes en paquets de 16 (une feuille), avec un recto ET un verso par feuille
+    const feuilles = [];
+    for (let i = 0; i < cartes.length; i += COLONNES * LIGNES) feuilles.push(cartes.slice(i, i + COLONNES * LIGNES));
+    const total = feuilles.length * 2;
+    const images = [];
+    let numero = 0;
+    for (const lot of feuilles) {
+      for (const face of ['recto', 'verso']) {
+        numero++;
+        const canvas = dessinerPage(lot, face, numero, total, p.nom, logo);
+        const jpeg = await versJPEG(canvas);
+        images.push(jpeg.octets);
+        const apercu = document.createElement('img');
+        apercu.src = URL.createObjectURL(jpeg.blob);
+        apercu.alt = 'Page ' + numero + ' (' + face + ')';
+        zone.appendChild(apercu);
+      }
+    }
+    pdfPret = fabriquerPDF(images, FEUILLE.l * MM, FEUILLE.h * MM);
+    attente.textContent = cartes.length + (cartes.length > 1 ? ' cartes' : ' carte') + ' · '
+      + total + ' pages (recto + verso)';
+    bouton.disabled = false;
+  } catch (erreur) {
+    attente.textContent = 'Oups, l’aperçu n’a pas pu être préparé. Vérifie ta connexion et réessaie.';
+  }
+}
+
+document.getElementById('impression-telecharger').addEventListener('click', function () {
+  if (!pdfPret) return;
+  // Un nom de fichier simple : sans accents ni symboles (certains téléphones n'aiment pas ça)
+  const nomSimple = paquetActif().nom
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')   // é → e, à → a…
+    .replace(/[^A-Za-z0-9]+/g, '-')                     // tout le reste → tiret
+    .replace(/^-+|-+$/g, '');                           // pas de tiret au début ni à la fin
+  const nom = 'Profasar-' + (nomSimple || 'cartes') + '.pdf';
+  const lien = document.createElement('a');
+  lien.href = URL.createObjectURL(pdfPret);
+  lien.download = nom;          // "download" = télécharger au lieu d'ouvrir
+  document.body.appendChild(lien);
+  lien.click();
+  setTimeout(function () { lien.remove(); }, 1000); // on attend un peu, sinon le nom du fichier se perd
+
+  // Page suivante : trouver une imprimerie
+  document.getElementById('champ-adresse').value = joueur.adresse || '';
+  document.getElementById('zone-plan').hidden = true;
+  document.getElementById('message-position').textContent = '';
+  montrerEtapeImpression('plan');
+});
+
+// --- Étape 3 : les imprimeries près de chez soi, sur un plan Google Maps ---
+function afficherPlan(adressePlan, lienMaps) {
+  document.getElementById('plan-imprimeries').src = adressePlan;
+  document.getElementById('lien-google-maps').href = lienMaps;
+  document.getElementById('zone-plan').hidden = false;
+}
+
+document.getElementById('formulaire-adresse').addEventListener('submit', function (evenement) {
+  evenement.preventDefault();   // empêche la page de se recharger
+  const adresse = document.getElementById('champ-adresse').value.trim();
+  if (!adresse) return;
+  joueur.adresse = adresse;     // on s'en souvient pour la prochaine fois (seulement sur ce téléphone)
+  toutSauvegarder();
+  const recherche = 'imprimerie près de ' + adresse;
+  afficherPlan(
+    'https://maps.google.com/maps?q=' + encodeURIComponent(recherche) + '&output=embed',
+    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(recherche)
+  );
+});
+
+document.getElementById('bouton-position').addEventListener('click', function () {
+  const message = document.getElementById('message-position');
+  if (!navigator.geolocation) {
+    message.textContent = 'Ton téléphone ne permet pas de te localiser. Écris ton adresse.';
+    return;
+  }
+  message.textContent = 'Recherche de ta position…';
+  navigator.geolocation.getCurrentPosition(function (position) {
+    message.textContent = '';
+    const lat = position.coords.latitude.toFixed(5);
+    const lng = position.coords.longitude.toFixed(5);
+    afficherPlan(
+      'https://maps.google.com/maps?q=imprimerie&ll=' + lat + ',' + lng + '&z=14&output=embed',
+      'https://www.google.com/maps/search/imprimerie/@' + lat + ',' + lng + ',14z'
+    );
+  }, function () {
+    message.textContent = 'Position refusée ou introuvable. Écris ton adresse à la place.';
+  });
+});
+
+document.getElementById('impression-terminer').addEventListener('click', function () {
+  fenetreImpression.hidden = true;
+  document.getElementById('plan-imprimeries').src = 'about:blank';
+});
+
+
+// =====================================================================
 // 13 quater. FERMER UNE FENÊTRE EN TOUCHANT À CÔTÉ
 // =====================================================================
 // Toucher la zone sombre autour d'une fenêtre fait comme son bouton
@@ -1653,7 +1999,8 @@ const boutonsDeFermeture = {
   'fenetre-conseils':     'fermer-conseils',
   'fenetre-confirmation': 'confirmation-non',
   'fenetre-saisie':       'saisie-annuler',
-  'fenetre-terminer':     'terminer-annuler'
+  'fenetre-terminer':     'terminer-annuler',
+  'fenetre-impression':   'impression-annuler'
 };
 
 Object.keys(boutonsDeFermeture).forEach(function (idFenetre) {
