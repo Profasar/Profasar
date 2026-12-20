@@ -337,22 +337,16 @@
         <h3 class="question">Où faire imprimer tes cartes ?</h3>
         <p class="aide"><span id="message-pdf">Ton PDF est téléchargé ✓<br></span>Indique ton adresse pour voir les imprimeries près de chez toi.</p>
         <form id="formulaire-adresse" class="formulaire-adresse">
-          <input type="text" id="champ-adresse" class="champ-adresse" placeholder="Ton adresse ou ta ville"
-                 autocomplete="street-address" aria-label="Ton adresse">
-          <button type="submit" class="bouton">Chercher</button>
-        </form>
-        <button type="button" id="bouton-position" class="bouton-discret">📍 Utiliser ma position</button>
-        <p id="message-position" class="aide"></p>
-        <div id="zone-plan" hidden>
-          <div class="cadre-plan">
-            <!-- Sans clé Google : le plan gratuit OpenStreetMap. Avec la clé : le plan Google -->
-            <div id="plan-libre" class="plan-imprimeries" hidden></div>
-            <div id="plan-google" class="plan-imprimeries" hidden></div>
-            <div id="fiche-imprimerie" class="fiche-imprimerie" hidden></div>
+          <!-- Le champ + la proposition "Utiliser ma position" qui apparaît dessous quand on touche le champ -->
+          <div class="champ-avec-proposition">
+            <input type="text" id="champ-adresse" class="champ-adresse" placeholder="Ton adresse ou ta ville"
+                   autocomplete="street-address" aria-label="Ton adresse">
+            <button type="button" id="bouton-position" class="proposition-position" hidden>📍 Utiliser ma position</button>
           </div>
-          <p id="aide-plan" class="aide"></p>
-          <a id="lien-google-maps" class="bouton" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>
-        </div>
+          <p id="message-position" class="aide"></p>
+          <button type="submit" class="bouton">Ouvrir dans Google Maps</button>
+        </form>
+        <p class="aide">Google Maps s’ouvre avec les imprimeries autour : touche-en une pour voir ses avis, ses horaires, et l’appeler.</p>
         <button type="button" id="impression-terminer" class="bouton-discret">Terminer</button>
       </div>
 
