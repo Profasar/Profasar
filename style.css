@@ -173,6 +173,10 @@ body.sans-navigation .navigation { display: none; } /* cachée sur l'écran d'ac
 .puce.actif { background: var(--noir); color: var(--jaune); }
 .puce.ajout { border-style: dashed; }
 
+/* Les filtres de l'historique : toujours sur une seule ligne */
+#filtre-historique { flex-wrap: nowrap; gap: 5px; }
+#filtre-historique .puce { font-size: 0.78rem; padding: 5px 9px; white-space: nowrap; }
+
 .gestion-paquet { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
 .gestion-paquet .bouton-discret { font-size: 0.85rem; padding: 6px 12px; }
 

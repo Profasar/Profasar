@@ -1348,7 +1348,6 @@ function afficherProfil() {
   });
   document.getElementById('filtre-historique').hidden = cartes.length === 0;
   document.getElementById('historique-vide').hidden = cartes.length > 0;
-  document.getElementById('historique-aide').hidden = cartes.length === 0;
 
   const zone = document.getElementById('liste-historique');
   zone.innerHTML = '';
@@ -1422,7 +1421,6 @@ function afficherCalendrier() {
   }
 
   const nombreDeJours = new Date(annee, mois, 0).getDate(); // le "jour 0" du mois suivant = le dernier jour de ce mois
-  let joursTenus = 0;
   for (let jour = 1; jour <= nombreDeJours; jour++) {
     const date = moisAffiche + '-' + String(jour).padStart(2, '0');
     const cartesDuJour = realises[date] || [];
@@ -1433,7 +1431,6 @@ function afficherCalendrier() {
     caseJour.textContent = jour;
     if (cartesDuJour.length > 0) {
       caseJour.classList.add('realise');
-      joursTenus++;
       if (cartesDuJour.length > 1) {            // plusieurs challenges tenus ce jour-là
         const nombre = document.createElement('small');
         nombre.textContent = cartesDuJour.length;
@@ -1448,10 +1445,6 @@ function afficherCalendrier() {
     });
     grille.appendChild(caseJour);
   }
-
-  document.getElementById('resume-mois').textContent = joursTenus === 0
-    ? 'Aucun jour tenu ce mois-ci. Touche ‹ pour voir les mois d’avant.'
-    : joursTenus + (joursTenus > 1 ? ' jours tenus' : ' jour tenu') + ' ce mois-ci. Touche un jour pour voir le détail.';
 
   // Le détail du jour touché
   const detail = document.getElementById('detail-jour');
