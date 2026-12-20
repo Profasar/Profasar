@@ -1661,7 +1661,6 @@ function sauvegarderImpression() {
 
 function fermerImpression() {
   fenetreImpression.hidden = true;
-  document.getElementById('plan-imprimeries').src = 'about:blank';
   impression = null;          // fenêtre fermée : plus rien à retrouver
   sauvegarderImpression();
 }
@@ -2036,28 +2035,157 @@ function texteDistance(metres) {
 let reperes = [];           // les repères (épingles) des imprimeries sur le plan
 
 // recherche = { adresse: '160 avenue…' } ou { centre: { lat, lng } } (la position du téléphone)
-function afficherPlan(adressePlan, lienMaps, recherche) {
+function afficherPlan(lienMaps, recherche) {
   // On retient la recherche, pour la refaire si la page est rechargée
-  if (impression) { impression.plan = [adressePlan, lienMaps, recherche]; sauvegarderImpression(); }
+  if (impression) { impression.plan = [lienMaps, recherche]; sauvegarderImpression(); }
   document.getElementById('lien-google-maps').href = lienMaps;
   document.getElementById('zone-plan').hidden = false;
   document.getElementById('fiche-imprimerie').hidden = true;
   const aide = document.getElementById('aide-plan');
+  aide.textContent = 'Recherche des imprimeries…';
 
-  if (!CLE_GOOGLE_MAPS) {
-    // Pas de clé : le plan simple
-    document.getElementById('plan-imprimeries').hidden = false;
-    document.getElementById('plan-google').hidden = true;
-    document.getElementById('plan-imprimeries').src = adressePlan;
-    aide.textContent = 'Touche une imprimerie pour voir ses avis. Pour ses horaires, son site et l’appeler, ouvre Google Maps :';
+  // Avec la clé : le plan Google. Sans clé : le plan gratuit OpenStreetMap.
+  document.getElementById('plan-google').hidden = !CLE_GOOGLE_MAPS;
+  document.getElementById('plan-libre').hidden = !!CLE_GOOGLE_MAPS;
+  const chercher = CLE_GOOGLE_MAPS ? chercherImprimeries : chercherImprimeriesLibre;
+  chercher(recherche).catch(function () {
+    aide.textContent = 'Oups, le plan n’a pas pu se charger. Vérifie ta connexion, ou essaie le bouton Google Maps :';
+  });
+}
+
+// =====================================================================
+// LE PLAN GRATUIT (sans clé) : OpenStreetMap, la carte du monde faite par ses utilisateurs
+// - Leaflet : l'outil qui affiche le plan (on le déplace avec un doigt)
+// - Nominatim : trouve une adresse sur le plan
+// - Overpass : trouve les imprimeries enregistrées autour
+// =====================================================================
+
+let leafletPret = null;
+function chargerLeaflet() {
+  if (!leafletPret) {
+    leafletPret = new Promise(function (ok, erreur) {
+      const style = document.createElement('link');
+      style.rel = 'stylesheet';
+      style.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(style);
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.onload = function () { ok(); };
+      script.onerror = function (e) { leafletPret = null; erreur(e); };
+      document.head.appendChild(script);
+    });
+  }
+  return leafletPret;
+}
+
+let planLibre = null;
+let calqueReperes = null;   // un "calque" qui regroupe tous les repères, pour les effacer d'un coup
+
+// Les jours d'OpenStreetMap (en anglais) traduits en français
+function traduireHoraires(texte) {
+  const jours = { Mo: 'lun', Tu: 'mar', We: 'mer', Th: 'jeu', Fr: 'ven', Sa: 'sam', Su: 'dim', PH: 'jours fériés' };
+  return texte.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g, function (j) { return jours[j]; })
+    .replace(/\boff\b/g, 'fermé').replace(/;\s*/g, ' · ');
+}
+
+async function chercherImprimeriesLibre(recherche) {
+  const aide = document.getElementById('aide-plan');
+  await chargerLeaflet();
+
+  if (!planLibre) {
+    // Leaflet se déplace avec un seul doigt (et on zoome avec deux doigts ou les boutons + / -)
+    planLibre = L.map('plan-libre', { center: [46.6, 2.4], zoom: 5 });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap'
+    }).addTo(planLibre);
+    calqueReperes = L.layerGroup().addTo(planLibre);
+    planLibre.on('click', function () { document.getElementById('fiche-imprimerie').hidden = true; });
+  }
+  planLibre.invalidateSize();   // le plan vient d'apparaître : il recalcule sa taille
+
+  // 1. Où est "ici" ?
+  let centre = recherche.centre;
+  if (!centre) {
+    const reponse = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=fr&q='
+      + encodeURIComponent(recherche.adresse));
+    const resultats = await reponse.json();
+    if (resultats.length === 0) {
+      aide.textContent = 'Adresse introuvable. Vérifie-la (avec la ville) et réessaie.';
+      return;
+    }
+    centre = { lat: Number(resultats[0].lat), lng: Number(resultats[0].lon) };
+  }
+  pointIci = centre;
+
+  // 2. Les imprimeries autour (5 km, puis 15 km si on n'en trouve aucune)
+  async function chercherDans(rayon) {
+    const autour = '(around:' + rayon + ',' + centre.lat + ',' + centre.lng + ');';
+    const requete = '[out:json][timeout:25];('
+      + 'nwr["shop"="copyshop"]' + autour
+      + 'nwr["craft"="printer"]' + autour
+      + 'nwr["shop"="printing"]' + autour
+      + ');out center tags 40;';
+    const reponse = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(requete),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    const donnees = await reponse.json();
+    return donnees.elements.filter(function (e) { return e.tags && e.tags.name; });
+  }
+  let elements = await chercherDans(5000);
+  if (elements.length === 0) elements = await chercherDans(15000);
+
+  // On transforme chaque résultat en "lieu", avec les mêmes noms que les fiches Google
+  const lieux = elements.map(function (e) {
+    const t = e.tags;
+    const position = e.center ? { lat: e.center.lat, lng: e.center.lon } : { lat: e.lat, lng: e.lon };
+    const rue = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
+    const ville = [t['addr:postcode'], t['addr:city']].filter(Boolean).join(' ');
+    const adresse = [rue, ville].filter(Boolean).join(', ');
+    return {
+      displayName: t.name,
+      location: position,
+      formattedAddress: adresse,
+      nationalPhoneNumber: t.phone || t['contact:phone'],
+      websiteURI: t.website || t['contact:website'],
+      horaires: t.opening_hours ? traduireHoraires(t.opening_hours) : '',
+      // Le bouton vers Google Maps : on y retrouve les avis, les horaires à jour, et on peut appeler
+      googleMapsURI: 'https://www.google.com/maps/search/?api=1&query='
+        + encodeURIComponent(t.name + ' ' + (adresse || (position.lat + ',' + position.lng)))
+    };
+  });
+
+  // 3. Les repères : d'abord on efface les anciens
+  calqueReperes.clearLayers();
+  document.getElementById('fiche-imprimerie').hidden = true;
+  const ici = L.marker([centre.lat, centre.lng], {
+    icon: L.divIcon({ className: 'repere-ici', html: BULLE_ICI, iconSize: [40, 34], iconAnchor: [20, 34] }),
+    zIndexOffset: 1000,      // toujours au-dessus des imprimeries
+    interactive: false
+  }).addTo(calqueReperes);
+  const points = [[centre.lat, centre.lng]];
+
+  const iconeImprimante = '<span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FCCE01" stroke-width="2.2"'
+    + ' stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1"/>'
+    + '<rect x="7" y="14" width="10" height="7"/></svg></span>';
+  lieux.forEach(function (lieu) {
+    L.marker([lieu.location.lat, lieu.location.lng], {
+      icon: L.divIcon({ className: 'repere-imprimerie', html: iconeImprimante, iconSize: [30, 30], iconAnchor: [15, 15] }),
+      title: lieu.displayName
+    }).on('click', function () { afficherFicheImprimerie(lieu); }).addTo(calqueReperes);
+    points.push([lieu.location.lat, lieu.location.lng]);
+  });
+
+  if (lieux.length === 0) {
+    planLibre.setView([centre.lat, centre.lng], 14);
+    aide.textContent = 'Aucune imprimerie enregistrée par ici. Essaie le bouton Google Maps :';
     return;
   }
-  document.getElementById('plan-imprimeries').hidden = true;
-  document.getElementById('plan-google').hidden = false;
-  aide.textContent = 'Recherche des imprimeries…';
-  chercherImprimeries(recherche).catch(function () {
-    aide.textContent = 'Oups, le plan n’a pas pu se charger. Essaie le bouton Google Maps :';
-  });
+  // On cadre pour voir "Ici" et les imprimeries les plus proches
+  lieux.sort(function (a, b) { return distanceEnMetres(centre, a.location) - distanceEnMetres(centre, b.location); });
+  const proches = [[centre.lat, centre.lng]].concat(lieux.slice(0, 5).map(function (l) { return [l.location.lat, l.location.lng]; }));
+  planLibre.fitBounds(proches, { padding: [30, 30], maxZoom: 16 });
+  aide.textContent = lieux.length + (lieux.length > 1 ? ' imprimeries trouvées' : ' imprimerie trouvée')
+    + '. Touche-en une pour voir ses informations. Pour toutes les imprimeries et leurs avis, ouvre Google Maps :';
 }
 
 async function chercherImprimeries(recherche) {
@@ -2170,9 +2298,12 @@ async function afficherFicheImprimerie(lieu) {
   }
   // Ouvert ou fermé en ce moment ? (Google le calcule avec les horaires)
   let ouvert;
-  try { ouvert = await lieu.isOpen(); } catch (e) { ouvert = undefined; }
+  if (typeof lieu.isOpen === 'function') {     // seulement avec le plan Google
+    try { ouvert = await lieu.isOpen(); } catch (e) { ouvert = undefined; }
+  }
   if (ouvert === true) ligne('● Ouvert en ce moment', 'ouvert');
   if (ouvert === false) ligne('● Fermé en ce moment', 'ferme');
+  if (lieu.horaires) ligne('🕒 ' + lieu.horaires);
   if (lieu.formattedAddress) ligne('📍 ' + lieu.formattedAddress);
   if (lieu.nationalPhoneNumber) ligne('📞 ' + lieu.nationalPhoneNumber);
 
@@ -2201,11 +2332,8 @@ document.getElementById('formulaire-adresse').addEventListener('submit', functio
   if (!adresse) return;
   joueur.adresse = adresse;     // on s'en souvient pour la prochaine fois (seulement sur ce téléphone)
   toutSauvegarder();
-  const recherche = 'imprimerie près de ' + adresse;
   afficherPlan(
-    // z=14 : on zoome sur le quartier (sans ça, Google montre le monde entier)
-    'https://maps.google.com/maps?q=' + encodeURIComponent(recherche) + '&z=14&hl=fr&output=embed',
-    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(recherche),
+    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('imprimerie près de ' + adresse),
     { adresse: adresse }
   );
 });
@@ -2222,7 +2350,6 @@ document.getElementById('bouton-position').addEventListener('click', function ()
     const lat = position.coords.latitude.toFixed(5);
     const lng = position.coords.longitude.toFixed(5);
     afficherPlan(
-      'https://maps.google.com/maps?q=imprimerie&ll=' + lat + ',' + lng + '&z=14&output=embed',
       'https://www.google.com/maps/search/imprimerie/@' + lat + ',' + lng + ',14z',
       { centre: { lat: Number(lat), lng: Number(lng) } }
     );
@@ -2255,7 +2382,8 @@ function reprendreImpression() {
   } else if (sauve.etape === 'plan') {
     const plan = sauve.plan;
     allerAuPlan(sauve.telecharge);
-    if (plan) afficherPlan(plan[0], plan[1], plan[2]);  // on refait la même recherche
+    // On refait la même recherche (les anciennes sauvegardes avaient 3 éléments)
+    if (plan) afficherPlan(plan[plan.length - 2], plan[plan.length - 1]);
   } else {
     montrerEtapeImpression('choix');
   }
