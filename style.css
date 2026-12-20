@@ -545,28 +545,34 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
 .detail-jour strong { text-transform: capitalize; }
 .detail-jour p { font-size: 0.85rem; font-weight: 500; margin: 4px 0 0; }
 
-/* La bulle du profil, en haut à gauche de chaque écran */
+/* La bulle du profil, dans la barre noire du bas : couleurs inversées (rond clair, lettre noire) */
+.navigation .bouton-profil { padding: 8px 4px; display: flex; justify-content: center; align-items: center; }
 .bulle-profil {
-  position: absolute;            /* posée en haut de la page (elle remonte quand on fait défiler) */
-  top: 14px; left: 14px;
-  z-index: 10;
-  width: 46px; height: 46px;
+  width: 36px; height: 36px;
   border-radius: 50%;
-  border: 3px solid var(--noir);
-  background: var(--noir);
-  color: var(--jaune);
+  background: var(--creme);
+  color: var(--noir);
   font-family: 'Fjalla One', sans-serif;
-  font-size: 1.4rem;
+  font-size: 1.2rem;
   display: flex; align-items: center; justify-content: center;
-  padding: 0; overflow: hidden; cursor: pointer;
+  overflow: hidden;
 }
 .bulle-profil img { width: 75%; }
-.bulle-profil.sans-pseudo { background: var(--creme); }
-.bulle-profil.actif { box-shadow: 0 0 0 3px var(--jaune); }   /* on est sur le profil */
-body.sans-navigation .bulle-profil { display: none; }          /* pas de bulle sur l'accueil */
+.bouton-profil.actif .bulle-profil { background: var(--jaune); } /* on est sur le profil */
 
-/* Laisser la place à la bulle du profil au-dessus des titres (sauf sur l'accueil) */
-.ecran:not(#ecran-accueil) { padding-top: 64px; }
+/* Les boîtes repliables du profil (historique, calendrier) */
+.repli { margin: 24px auto 0; max-width: 520px; border-top: 3px solid var(--noir); }
+.repli summary {
+  font-family: 'Fjalla One', sans-serif;
+  font-size: 1.3rem;
+  padding: 16px 0;
+  cursor: pointer;
+  list-style: none;              /* on enlève le petit triangle par défaut */
+}
+.repli summary::-webkit-details-marker { display: none; }
+.repli summary::after { content: ' ▾'; }      /* flèche vers le bas : fermé */
+.repli[open] summary::after { content: ' ▴'; } /* flèche vers le haut : ouvert */
+.repli[open] { padding-bottom: 16px; }
 
 /* La carte tirée attend d'être touchée */
 .carte-volante { cursor: pointer; }

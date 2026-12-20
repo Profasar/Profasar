@@ -23,9 +23,6 @@
 </head>
 <body>
 
-  <!-- LA BULLE DU PROFIL, en haut à gauche (app.js y met la 1re lettre du pseudo) -->
-  <button type="button" id="bulle-profil" class="bulle-profil" data-aller-vers="ecran-profil" aria-label="Mon profil"></button>
-
   <!-- ÉCRAN D'ACCUEIL (jaune, comme ta 1re maquette) -->
   <section id="ecran-accueil" class="ecran ecran-jaune actif">
     <h1 class="nom-jeu">Profasar</h1>
@@ -105,14 +102,8 @@
     </div>
   </section>
 
-  <!-- ÉCRAN 3 : ACCOMPLIS (les challenges en cours) -->
-  <section id="ecran-accomplis" class="ecran">
-    <h2 class="titre-ecran">3. Accomplis</h2>
-    <p id="aucun-challenge" class="aide">Aucun challenge en cours. Va tirer une carte !</p>
-    <div id="liste-challenges"></div>
-  </section>
-
-  <!-- ÉCRAN PROFIL (ouvert par la bulle en haut à gauche) : les infos du joueur + l'historique de ses cartes -->
+  <!-- ÉCRAN PROFIL (ouvert par la bulle dans la barre du bas) :
+       les infos du joueur, ses challenges en cours, son historique et son calendrier -->
   <section id="ecran-profil" class="ecran">
     <h2 class="titre-ecran">Profil</h2>
 
@@ -128,8 +119,28 @@
       </div>
     </div>
 
-    <!-- 2. Le calendrier : les jours où le joueur a tenu ses challenges -->
-    <h3 class="sous-titre">Mon calendrier</h3>
+    <!-- 2. Les challenges en cours (avec leurs cases à cocher) -->
+    <h3 class="sous-titre">Mes challenges en cours</h3>
+    <p id="aucun-challenge" class="aide">Aucun challenge en cours. Va tirer une carte !</p>
+    <div id="liste-challenges"></div>
+
+    <!-- 3. L'historique, replié : il s'ouvre quand on touche son titre.
+         <details> = une boîte repliable, <summary> = le titre sur lequel on touche -->
+    <details class="repli">
+      <summary>🗂️ Historique des cartes</summary>
+      <p id="historique-vide" class="aide">Aucune carte tirée pour l'instant. Va dans « Tirer » !</p>
+      <div id="filtre-historique" class="filtres">
+        <button type="button" class="puce actif" data-filtre="toutes">Toutes</button>
+        <button type="button" class="puce" data-filtre="accomplies">✓ Accomplies</button>
+        <button type="button" class="puce" data-filtre="non-accomplies">✗ Non accomplies</button>
+      </div>
+      <p id="historique-aide" class="aide">Touche une carte pour retrouver toutes tes notes.</p>
+      <div id="liste-historique" class="grille-cartes"></div>
+    </details>
+
+    <!-- 4. Le calendrier, replié lui aussi : les jours où le joueur a coché une case -->
+    <details class="repli">
+      <summary>📅 Mon calendrier</summary>
     <div class="calendrier">
       <div class="calendrier-entete">
         <button type="button" id="mois-precedent" aria-label="Mois précédent">‹</button>
@@ -144,24 +155,17 @@
       <p id="resume-mois" class="aide"></p>
       <div id="detail-jour" class="detail-jour" hidden></div>
     </div>
-
-    <!-- 3. L'historique : chaque carte tirée n'apparaît qu'une fois -->
-    <h3 class="sous-titre">Historique des cartes</h3>
-    <p id="historique-vide" class="aide">Aucune carte tirée pour l'instant. Va dans « Tirer » !</p>
-    <div id="filtre-historique" class="filtres">
-      <button type="button" class="puce actif" data-filtre="toutes">Toutes</button>
-      <button type="button" class="puce" data-filtre="accomplies">✓ Accomplies</button>
-      <button type="button" class="puce" data-filtre="non-accomplies">✗ Non accomplies</button>
-    </div>
-    <p id="historique-aide" class="aide">Touche une carte pour retrouver toutes tes notes.</p>
-    <div id="liste-historique" class="grille-cartes"></div>
+    </details>
   </section>
 
   <!-- BARRE DE NAVIGATION en bas de l'écran -->
   <nav class="navigation">
     <button data-aller-vers="ecran-creer">Créer</button>
     <button data-aller-vers="ecran-tirer">Tirer</button>
-    <button data-aller-vers="ecran-accomplis">Accomplis</button>
+    <!-- La bulle du profil (app.js y met la 1re lettre du pseudo) -->
+    <button data-aller-vers="ecran-profil" class="bouton-profil" aria-label="Mon profil">
+      <span id="bulle-profil" class="bulle-profil"></span>
+    </button>
   </nav>
 
   <!-- FENÊTRE DU TIRAGE : la carte choisie vient devant l'écran et se retourne -->

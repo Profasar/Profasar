@@ -229,8 +229,6 @@ function afficherEcran(idEcran) {
 
   // Sur l'accueil, pas de barre du bas (ni de bulle) : le joueur passe par "Commencer"
   document.body.classList.toggle('sans-navigation', idEcran === 'ecran-accueil');
-  // La bulle du profil est mise en valeur quand on est sur le profil
-  document.getElementById('bulle-profil').classList.toggle('actif', idEcran === 'ecran-profil');
 
   document.querySelectorAll('.navigation button').forEach(function (bouton) {
     bouton.classList.toggle('actif', bouton.dataset.allerVers === idEcran);
@@ -941,7 +939,7 @@ document.getElementById('bouton-lancer').addEventListener('click', function () {
   fermerTirage();
   toutSauvegarder();
   toutAfficher();
-  afficherEcran('ecran-accomplis');
+  afficherEcran('ecran-profil');
 });
 
 // "Remettre la carte" : on ferme sans lancer, la carte retourne dans l'éventail
@@ -1570,7 +1568,7 @@ document.getElementById('confirmer-retenter').addEventListener('click', function
   fenetreDetail.hidden = true;
   challengeOuvert = null;
   toutAfficher();
-  afficherEcran('ecran-accomplis');
+  afficherEcran('ecran-profil');
 });
 
 // Fabrique le petit bloc qui résume un essai : dates, résultat, notes
@@ -1686,7 +1684,8 @@ toutAfficher();
 // Les fois d'après, on revient sur le dernier écran visité (ou sur "Crée").
 const dejaVenu = charger('profasar-deja-venu', false);
 if (dejaVenu) {
-  const ecransPossibles = ['ecran-creer', 'ecran-tirer', 'ecran-accomplis', 'ecran-profil'];
+  const ecransPossibles = ['ecran-creer', 'ecran-tirer', 'ecran-profil'];
+  if (position && position.ecran === 'ecran-accomplis') position.ecran = 'ecran-profil'; // l'ancien onglet
   if (position && ecransPossibles.includes(position.ecran)) {
     afficherEcran(position.ecran);
   } else {
