@@ -319,9 +319,9 @@
       <div id="impression-etape-apercu" hidden>
         <h3 class="question">Aperçu de ton jeu de cartes</h3>
         <div class="infos-impression">
-          <p><strong>Format des cartes :</strong> 42 × 65 mm (mini cartes)</p>
+          <p><strong>Format des cartes :</strong> 42 × 65 mm (mini cartes), coins arrondis</p>
           <p><strong>Papier :</strong> carton épais 350 g/m², pelliculé (plastifié) recto-verso</p>
-          <p><strong>Impression :</strong> recto-verso (retourner sur le bord long), puis découper le long des traits</p>
+          <p><strong>Dos des cartes :</strong> la carte jaune est le dos, le même pour toutes : l’imprimerie l’imprime au verso de chaque carte</p>
         </div>
         <p id="impression-attente" class="aide">Préparation de l’aperçu…</p>
         <div id="impression-pages" class="pages-apercu"></div>
@@ -343,8 +343,13 @@
         <button type="button" id="bouton-position" class="bouton-discret">📍 Utiliser ma position</button>
         <p id="message-position" class="aide"></p>
         <div id="zone-plan" hidden>
-          <iframe id="plan-imprimeries" class="plan-imprimeries" title="Imprimeries à proximité"></iframe>
-          <p class="aide">Touche une imprimerie pour voir ses avis. Pour ses horaires, son site et l’appeler, ouvre Google Maps :</p>
+          <div class="cadre-plan">
+            <!-- Sans clé Google : un plan simple. Avec la clé : un vrai plan interactif + la fiche de l'imprimerie -->
+            <iframe id="plan-imprimeries" class="plan-imprimeries" title="Imprimeries à proximité"></iframe>
+            <div id="plan-google" class="plan-imprimeries" hidden></div>
+            <div id="fiche-imprimerie" class="fiche-imprimerie" hidden></div>
+          </div>
+          <p id="aide-plan" class="aide"></p>
           <a id="lien-google-maps" class="bouton" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>
         </div>
         <button type="button" id="impression-terminer" class="bouton-discret">Terminer</button>

@@ -1683,7 +1683,8 @@ function afficherChoixImpression() {
   });
 
   const toutes = cartesAImprimer.size === p.cartes.length;
-  document.getElementById('impression-tout').textContent = toutes ? 'Tout désélectionner' : 'Tout sélectionner';
+  // Le bouton devient noir quand tout est sélectionné (et redevient comme avant sinon)
+  document.getElementById('impression-tout').classList.toggle('actif', toutes && p.cartes.length > 0);
   const n = cartesAImprimer.size;
   document.getElementById('impression-compteur').textContent = n + (n > 1 ? ' cartes choisies' : ' carte choisie');
   document.getElementById('impression-suivant').disabled = n === 0;
@@ -1742,10 +1743,25 @@ function couperEnLignes(ctx, texte, largeurMax) {
   return lignes;
 }
 
+const RAYON = 3;   // les coins arrondis des cartes : 3 mm, comme un vrai jeu de cartes
+
+// Trace le contour d'une carte avec des coins arrondis (on le remplit ou on le dessine ensuite)
+function contourCarte(ctx, x, y) {
+  const l = CARTE_IMP.l * MM, h = CARTE_IMP.h * MM, r = RAYON * MM;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + l, y, x + l, y + h, r);   // coin en haut à droite
+  ctx.arcTo(x + l, y + h, x, y + h, r);   // coin en bas à droite
+  ctx.arcTo(x, y + h, x, y, r);           // coin en bas à gauche
+  ctx.arcTo(x, y, x + l, y, r);           // coin en haut à gauche
+  ctx.closePath();
+}
+
 // Le recto : carte noire, texte jaune, comme dans l'appli
 function dessinerRecto(ctx, x, y, texte) {
   ctx.fillStyle = '#000000';
-  ctx.fillRect(x, y, CARTE_IMP.l * MM, CARTE_IMP.h * MM);
+  contourCarte(ctx, x, y);
+  ctx.fill();
 
   // Espace insécable devant ! ? : ; (ils ne partent jamais seuls à la ligne)
   texte = texte.trim().replace(/ ([!?:;])/g, '\u00A0$1');
@@ -1772,7 +1788,8 @@ function dessinerRecto(ctx, x, y, texte) {
 // Le verso : fond jaune avec ton logo, comme le dos des cartes dans l'appli
 function dessinerVerso(ctx, x, y, logo) {
   ctx.fillStyle = '#FCCE01';
-  ctx.fillRect(x, y, CARTE_IMP.l * MM, CARTE_IMP.h * MM);
+  contourCarte(ctx, x, y);
+  ctx.fill();
   const largeurLogo = CARTE_IMP.l * 0.6 * MM;
   const hauteurLogo = largeurLogo * logo.height / logo.width;
   const haut = y + (CARTE_IMP.h * MM - hauteurLogo) / 2 + 2 * MM;
@@ -1784,8 +1801,8 @@ function dessinerVerso(ctx, x, y, logo) {
   ctx.fillText('Profasar', x + CARTE_IMP.l * 0.88 * MM, haut - 0.5 * MM);
 }
 
-// Fabrique une page : 'recto' ou 'verso'
-function dessinerPage(cartes, face, numero, total, nomPaquet, logo) {
+// Fabrique une page. "elements" = les cartes à placer : { texte: ... } pour un recto, 'verso' pour le dos
+function dessinerPage(elements, numero, total, nomPaquet, logo) {
   const canvas = document.createElement('canvas');
   canvas.width = FEUILLE.l * MM;
   canvas.height = FEUILLE.h * MM;
@@ -1798,24 +1815,26 @@ function dessinerPage(cartes, face, numero, total, nomPaquet, logo) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '600 ' + (2.6 * MM) + 'px "Quicksand", sans-serif';
-  ctx.fillText('Profasar · « ' + nomPaquet + ' » · page ' + numero + '/' + total + ' · ' + (face === 'recto' ? 'RECTO' : 'VERSO'),
+  ctx.fillText('Profasar · « ' + nomPaquet + ' » · page ' + numero + '/' + total,
     canvas.width / 2, MARGE_H / 2 * MM - 1.6 * MM);
-  ctx.fillText('Cartes 42 × 65 mm · Carton 350 g/m² pelliculé (plastifié) · Recto-verso, bord long · Découper le long des traits',
+  ctx.fillText('Cartes 42 × 65 mm, coins arrondis (3 mm) · Carton 350 g/m² pelliculé (plastifié) · Découper le long des traits',
     canvas.width / 2, MARGE_H / 2 * MM + 1.8 * MM);
+  // Et en bas : à quoi sert la carte jaune
+  ctx.fillText('La carte jaune est le dos, le même pour toutes les cartes : à imprimer au verso de chaque carte.',
+    canvas.width / 2, (FEUILLE.h - MARGE_H / 2) * MM);
 
-  cartes.forEach(function (c, i) {
-    let colonne = i % COLONNES;
+  elements.forEach(function (element, i) {
+    const colonne = i % COLONNES;
     const ligne = Math.floor(i / COLONNES);
-    // Au verso, les colonnes sont inversées : une fois la feuille retournée, chaque dos tombe sous sa carte
-    if (face === 'verso') colonne = COLONNES - 1 - colonne;
     const x = (MARGE_G + colonne * (CARTE_IMP.l + ECART)) * MM;
     const y = (MARGE_H + ligne * (CARTE_IMP.h + ECART)) * MM;
-    if (face === 'recto') dessinerRecto(ctx, x, y, c.texte);
-    else dessinerVerso(ctx, x, y, logo);
-    // Le trait de coupe, fin et gris
+    if (element === 'verso') dessinerVerso(ctx, x, y, logo);
+    else dessinerRecto(ctx, x, y, element.texte);
+    // Le trait de coupe, fin et gris, qui suit les coins arrondis
     ctx.strokeStyle = '#999999';
     ctx.lineWidth = 0.2 * MM;
-    ctx.strokeRect(x, y, CARTE_IMP.l * MM, CARTE_IMP.h * MM);
+    contourCarte(ctx, x, y);
+    ctx.stroke();
   });
   return canvas;
 }
@@ -1893,27 +1912,25 @@ async function preparerApercu() {
     await document.fonts.load('600 40px "Quicksand"');
     const logo = await chargerImage('images/logo.png');
 
-    // On découpe les cartes en paquets de 16 (une feuille), avec un recto ET un verso par feuille
+    // Toutes les cartes choisies, puis UN SEUL dos (ils sont tous pareils : pas de gaspillage)
+    const elements = cartes.concat(['verso']);
+    // On remplit les feuilles 16 par 16 : tout tient sur la même page quand c'est possible
     const feuilles = [];
-    for (let i = 0; i < cartes.length; i += COLONNES * LIGNES) feuilles.push(cartes.slice(i, i + COLONNES * LIGNES));
-    const total = feuilles.length * 2;
+    for (let i = 0; i < elements.length; i += COLONNES * LIGNES) feuilles.push(elements.slice(i, i + COLONNES * LIGNES));
+    const total = feuilles.length;
     const images = [];
-    let numero = 0;
-    for (const lot of feuilles) {
-      for (const face of ['recto', 'verso']) {
-        numero++;
-        const canvas = dessinerPage(lot, face, numero, total, p.nom, logo);
-        const jpeg = await versJPEG(canvas);
-        images.push(jpeg.octets);
-        const apercu = document.createElement('img');
-        apercu.src = URL.createObjectURL(jpeg.blob);
-        apercu.alt = 'Page ' + numero + ' (' + face + ')';
-        zone.appendChild(apercu);
-      }
+    for (let i = 0; i < feuilles.length; i++) {
+      const canvas = dessinerPage(feuilles[i], i + 1, total, p.nom, logo);
+      const jpeg = await versJPEG(canvas);
+      images.push(jpeg.octets);
+      const apercu = document.createElement('img');
+      apercu.src = URL.createObjectURL(jpeg.blob);
+      apercu.alt = 'Page ' + (i + 1);
+      zone.appendChild(apercu);
     }
     pdfPret = fabriquerPDF(images, FEUILLE.l * MM, FEUILLE.h * MM);
-    attente.textContent = cartes.length + (cartes.length > 1 ? ' cartes' : ' carte') + ' · '
-      + total + ' pages (recto + verso)';
+    attente.textContent = cartes.length + (cartes.length > 1 ? ' cartes' : ' carte') + ' + 1 dos · '
+      + total + (total > 1 ? ' pages' : ' page');
     bouton.disabled = false;
   } catch (erreur) {
     attente.textContent = 'Oups, l’aperçu n’a pas pu être préparé. Vérifie ta connexion et réessaie.';
@@ -1943,10 +1960,154 @@ document.getElementById('impression-telecharger').addEventListener('click', func
 });
 
 // --- Étape 3 : les imprimeries près de chez soi, sur un plan Google Maps ---
-function afficherPlan(adressePlan, lienMaps) {
-  document.getElementById('plan-imprimeries').src = adressePlan;
+
+// LA CLÉ GOOGLE MAPS : colle-la entre les deux apostrophes.
+// - Sans clé : un plan simple (on le déplace avec 2 doigts, et les infos s'ouvrent dans Google Maps).
+// - Avec la clé : un vrai plan (1 doigt suffit) et la fiche Google de l'imprimerie s'affiche quand on la touche.
+const CLE_GOOGLE_MAPS = '';
+
+let googleMapsPret = null;   // pour ne charger Google Maps qu'une seule fois
+function chargerGoogleMaps() {
+  if (!googleMapsPret) {
+    googleMapsPret = new Promise(function (ok, erreur) {
+      window.quandGoogleMapsEstPret = ok;     // Google appellera cette fonction quand il sera prêt
+      const script = document.createElement('script');
+      script.src = 'https://maps.googleapis.com/maps/api/js?key=' + CLE_GOOGLE_MAPS
+        + '&v=weekly&language=fr&region=FR&loading=async&callback=quandGoogleMapsEstPret';
+      script.onerror = erreur;
+      document.head.appendChild(script);
+    });
+  }
+  return googleMapsPret;
+}
+
+let planGoogle = null;      // le plan interactif
+let reperes = [];           // les repères (épingles) des imprimeries sur le plan
+
+// recherche = { texte: 'imprimerie près de Lyon' } ou { texte: 'imprimerie', centre: { lat, lng } }
+function afficherPlan(adressePlan, lienMaps, recherche) {
   document.getElementById('lien-google-maps').href = lienMaps;
   document.getElementById('zone-plan').hidden = false;
+  document.getElementById('fiche-imprimerie').hidden = true;
+  const aide = document.getElementById('aide-plan');
+
+  if (!CLE_GOOGLE_MAPS) {
+    // Pas de clé : le plan simple
+    document.getElementById('plan-imprimeries').hidden = false;
+    document.getElementById('plan-google').hidden = true;
+    document.getElementById('plan-imprimeries').src = adressePlan;
+    aide.textContent = 'Touche une imprimerie pour voir ses avis. Pour ses horaires, son site et l’appeler, ouvre Google Maps :';
+    return;
+  }
+  document.getElementById('plan-imprimeries').hidden = true;
+  document.getElementById('plan-google').hidden = false;
+  aide.textContent = 'Recherche des imprimeries…';
+  chercherImprimeries(recherche).catch(function () {
+    aide.textContent = 'Oups, le plan n’a pas pu se charger. Essaie le bouton Google Maps :';
+  });
+}
+
+async function chercherImprimeries(recherche) {
+  const aide = document.getElementById('aide-plan');
+  await chargerGoogleMaps();
+  const { Map } = await google.maps.importLibrary('maps');
+  const { Place } = await google.maps.importLibrary('places');
+
+  if (!planGoogle) {
+    planGoogle = new Map(document.getElementById('plan-google'), {
+      center: recherche.centre || { lat: 46.6, lng: 2.4 },  // la France, en attendant
+      zoom: 13,
+      gestureHandling: 'greedy',     // "greedy" = on se déplace avec UN seul doigt
+      mapTypeControl: false,
+      streetViewControl: false,
+      fullscreenControl: false,
+      clickableIcons: false
+    });
+    planGoogle.addListener('click', function () {         // toucher le plan à côté : on ferme la fiche
+      document.getElementById('fiche-imprimerie').hidden = true;
+    });
+  }
+
+  // On demande à Google les imprimeries, avec les informations qu'on veut afficher
+  const demande = {
+    textQuery: recherche.texte,
+    fields: ['displayName', 'location', 'formattedAddress', 'rating', 'userRatingCount',
+             'nationalPhoneNumber', 'websiteURI', 'regularOpeningHours', 'utcOffsetMinutes', 'googleMapsURI'],
+    language: 'fr',
+    maxResultCount: 15
+  };
+  if (recherche.centre) demande.locationBias = { center: recherche.centre, radius: 5000 };
+  const { places } = await Place.searchByText(demande);
+
+  // On enlève les anciens repères, puis on en pose un par imprimerie
+  reperes.forEach(function (r) { r.setMap(null); });
+  reperes = [];
+  const cadre = new google.maps.LatLngBounds();
+  places.forEach(function (lieu) {
+    const repere = new google.maps.Marker({ map: planGoogle, position: lieu.location, title: lieu.displayName });
+    repere.addListener('click', function () { afficherFicheImprimerie(lieu); });
+    reperes.push(repere);
+    cadre.extend(lieu.location);
+  });
+
+  if (places.length === 0) {
+    aide.textContent = 'Aucune imprimerie trouvée par ici. Essaie une autre adresse.';
+    if (recherche.centre) planGoogle.setCenter(recherche.centre);
+    return;
+  }
+  planGoogle.fitBounds(cadre);   // on cadre le plan pour voir toutes les imprimeries
+  if (places.length === 1) planGoogle.setZoom(15);
+  aide.textContent = places.length + (places.length > 1 ? ' imprimeries trouvées' : ' imprimerie trouvée')
+    + '. Touche-en une pour voir ses informations.';
+}
+
+// La fiche Google d'une imprimerie, posée sur le plan
+async function afficherFicheImprimerie(lieu) {
+  const fiche = document.getElementById('fiche-imprimerie');
+  fiche.innerHTML = '';
+
+  const fermer = fabriquerBouton('×', 'fiche-fermer', function () { fiche.hidden = true; });
+  fermer.setAttribute('aria-label', 'Fermer');
+  const nom = document.createElement('h4');
+  nom.textContent = lieu.displayName;
+  fiche.append(fermer, nom);
+
+  function ligne(texte, classe) {
+    const p = document.createElement('p');
+    p.textContent = texte;
+    if (classe) p.className = classe;
+    fiche.appendChild(p);
+    return p;
+  }
+
+  if (lieu.rating) {
+    ligne('⭐ ' + lieu.rating.toFixed(1).replace('.', ',') + ' (' + (lieu.userRatingCount || 0) + ' avis)');
+  }
+  // Ouvert ou fermé en ce moment ? (Google le calcule avec les horaires)
+  let ouvert;
+  try { ouvert = await lieu.isOpen(); } catch (e) { ouvert = undefined; }
+  if (ouvert === true) ligne('● Ouvert en ce moment', 'ouvert');
+  if (ouvert === false) ligne('● Fermé en ce moment', 'ferme');
+  if (lieu.formattedAddress) ligne('📍 ' + lieu.formattedAddress);
+  if (lieu.nationalPhoneNumber) ligne('📞 ' + lieu.nationalPhoneNumber);
+
+  const boutons = document.createElement('div');
+  boutons.className = 'fiche-boutons';
+  function lien(texte, adresse, classe) {
+    const a = document.createElement('a');
+    a.textContent = texte;
+    a.href = adresse;
+    if (classe) a.className = classe;
+    if (!adresse.startsWith('tel:')) { a.target = '_blank'; a.rel = 'noopener'; }
+    boutons.appendChild(a);
+  }
+  // "tel:" = le téléphone propose d'appeler ce numéro
+  if (lieu.nationalPhoneNumber) lien('Appeler', 'tel:' + lieu.nationalPhoneNumber.replace(/\s/g, ''), 'appeler');
+  if (lieu.websiteURI) lien('Site web', lieu.websiteURI);
+  if (lieu.googleMapsURI) lien('Voir sur Google Maps', lieu.googleMapsURI);
+  fiche.appendChild(boutons);
+
+  fiche.hidden = false;
 }
 
 document.getElementById('formulaire-adresse').addEventListener('submit', function (evenement) {
@@ -1958,7 +2119,8 @@ document.getElementById('formulaire-adresse').addEventListener('submit', functio
   const recherche = 'imprimerie près de ' + adresse;
   afficherPlan(
     'https://maps.google.com/maps?q=' + encodeURIComponent(recherche) + '&output=embed',
-    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(recherche)
+    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(recherche),
+    { texte: recherche }
   );
 });
 
@@ -1975,7 +2137,8 @@ document.getElementById('bouton-position').addEventListener('click', function ()
     const lng = position.coords.longitude.toFixed(5);
     afficherPlan(
       'https://maps.google.com/maps?q=imprimerie&ll=' + lat + ',' + lng + '&z=14&output=embed',
-      'https://www.google.com/maps/search/imprimerie/@' + lat + ',' + lng + ',14z'
+      'https://www.google.com/maps/search/imprimerie/@' + lat + ',' + lng + ',14z',
+      { texte: 'imprimerie', centre: { lat: Number(lat), lng: Number(lng) } }
     );
   }, function () {
     message.textContent = 'Position refusée ou introuvable. Écris ton adresse à la place.';

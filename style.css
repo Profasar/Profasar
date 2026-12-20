@@ -480,8 +480,32 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
   font: inherit; width: 100%; padding: 10px 12px;
   border: 2px solid var(--noir); background: #fff;
 }
-.plan-imprimeries { width: 100%; height: 60vh; border: 3px solid var(--noir); margin-top: 8px; }
+.cadre-plan { position: relative; margin-top: 8px; }   /* la fiche se pose par-dessus le plan */
+.plan-imprimeries { display: block; width: 100%; height: 60vh; border: 3px solid var(--noir); }
+.fiche-imprimerie {
+  position: absolute; left: 8px; right: 8px; bottom: 8px;
+  background: var(--creme); border: 3px solid var(--noir);
+  padding: 12px 14px; text-align: left; font-size: 0.9rem; font-weight: 500;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  max-height: 70%; overflow-y: auto;
+}
+.fiche-imprimerie h4 { font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 1.2rem; margin: 0 32px 6px 0; }
+.fiche-imprimerie p { margin: 3px 0; }
+.fiche-fermer {
+  position: absolute; top: 6px; right: 8px;
+  background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--noir);
+}
+.fiche-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.fiche-boutons a {
+  font-weight: 700; text-decoration: none; color: var(--noir);
+  border: 2px solid var(--noir); padding: 6px 12px; background: #fff;
+}
+.fiche-boutons a.appeler { background: var(--noir); color: var(--jaune); }
+.ouvert { color: #1a7f37; font-weight: 700; }
+.ferme  { color: #c0392b; font-weight: 700; }
 #zone-plan .bouton { display: inline-block; text-decoration: none; margin: 4px 0 12px; }
+/* "Tout sélectionner" : noir quand tout est sélectionné */
+#impression-tout.actif { background: var(--noir); color: var(--jaune); }
 
 .barre-recherche {
   width: 100%;
